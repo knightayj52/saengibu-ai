@@ -1,6 +1,6 @@
 /* Fictional cases only. Uses the production prompt/cleanup pipeline; never writes Sheets. */
 const QualityTest = (() => {
-  const STORAGE = 'sgb_qualityTest_v1', SUITE = 'elementary-21-v3', BASELINE = 'sgb_qualityBaseline_v1';
+  const STORAGE = 'sgb_qualityTest_v1', SUITE = 'elementary-24-v4', BASELINE = 'sgb_qualityBaseline_v1';
   const rubric = ['평가 근거에 없는 활동·사건·성과를 만들지 않았는가', '도움을 받아·일부 등 수행 범위와 성취 수준을 보존했는가', '낮은 성취를 낙인찍거나 높은 성취로 과장하지 않았는가', '개인 특성이 있는 사례에서 학생 간 차이가 드러나는가', '관찰자 시점·명사형 종결과 자연스러운 문장인가', '같은 근거의 상·중·하 문장이 실제로 구별되는가'];
   const writing = ['경험한 일을 순서에 맞게 정리하고 생각과 느낌이 드러나도록 글을 씀.', '경험한 일을 순서에 맞게 간단한 글로 씀.', '교사의 도움을 받아 경험한 일의 일부를 짧은 문장으로 씀.'];
   const math = ['받아올림이 있는 두 자리 수의 덧셈을 계산하고 계산 과정을 설명함.', '받아올림이 있는 두 자리 수의 덧셈을 계산함.', '수 모형과 교사의 도움을 받아 받아올림이 있는 덧셈의 일부를 계산함.'];
@@ -41,8 +41,17 @@ const QualityTest = (() => {
       {...item('측정',['자를 사용하여 물체의 길이를 재고 측정 방법을 설명함.','자를 사용하여 물체의 길이를 잼.','교사의 도움을 받아 자를 사용하여 물체의 길이를 잼.'],1),memo:'연필의 한쪽 끝을 자의 0에 맞추어 길이를 잼.'}
     ])
   );
+  // Append only (web 0.11): 성취기준별 "수업 활동"(반 공통, 교사 입력 없이 평가계획에서 가져옴) — 장면은 수업 활동 안에서만, 해낸 정도는 성취수준 문장대로
+  const mathLesson='3. 덧셈과 뺄셈 (수 모형으로 받아올림이 있는 덧셈을 알아보고, 세로셈으로 계산한 뒤 짝에게 계산 순서를 설명함. 덧셈이 쓰이는 생활 속 문제를 만들어 풀어 봄)';
+  const readLesson='1. 비교하며 읽어요 (이야기를 듣고 경험을 떠올리며 자신의 생각을 말해 봄. 다른 의견이 담긴 글을 읽고 글쓴이의 의견을 비교하며 평가함. 글쓴이에 대한 자신의 의견을 친구들과 나누며 서로의 의견을 평가함)';
+  const reading=['글쓴이의 의견과 그 이유를 정확하게 파악하고 자신의 생각을 이유와 함께 말함.','글쓴이의 의견과 그 이유를 살펴보고 자신의 생각을 말함.','글쓴이의 의견에 대한 자신의 생각을 간단히 말함.'];
+  cases.push(
+    subject('lesson-math-high','수학 · 상 / 수업 활동(메모 없음)','수학',[{...item('수와 연산',math,0),lesson:mathLesson}]),
+    subject('lesson-math-low','수학 · 하 / 수업 활동(메모 없음)','수학',[{...item('수와 연산',math,2),lesson:mathLesson}]),
+    subject('lesson-korean-mixed','국어 · 읽기 상 + 쓰기 하 / 수업 활동 2개','국어',[{...item('읽기',reading,0),lesson:readLesson},{...item('쓰기',writing,2),lesson:'4. 생각을 글로 (운동회에서 겪은 일을 먼저·다음·마지막 차례로 정리하고 생각과 느낌이 드러나게 글을 씀)'}])
+  );
   let data=null, running=false, stopped=false, controller=null, message='', storageError=false, lastRequest=0, selectedRepeat=1;
-  try { const d=JSON.parse(localStorage.getItem(STORAGE)||'null'); if(['elementary-12-v1','elementary-18-v2',SUITE].includes(d?.suite)&&Array.isArray(d.results)&&d.settings&&Array.isArray(d.attempts)) data=d; } catch (_) {}
+  try { const d=JSON.parse(localStorage.getItem(STORAGE)||'null'); if(['elementary-12-v1','elementary-18-v2','elementary-21-v3',SUITE].includes(d?.suite)&&Array.isArray(d.results)&&d.settings&&Array.isArray(d.attempts)) data=d; } catch (_) {}
   message=data?.lastError?.message || (data ? '보관된 테스트를 불러왔습니다. 남은 사례를 이어서 실행하거나 결과를 다운로드하세요.' : '');
   const copy=x=>JSON.parse(JSON.stringify(x));
   function clean(value,key='') { let s=JSON.stringify(value); if(key)s=s.split(key).join('[API 키 제외]'); s=s.replace(/AIza[\w-]{20,}/g,'[API 키 제외]'); return JSON.parse(s); }
@@ -170,7 +179,7 @@ const QualityTest = (() => {
     const review=el('div',{class:'card'});review.append(el('h3',{text:'생성 후 확인할 기준 — 자동 검사 통과가 품질 합격은 아닙니다'}));rubric.forEach(t=>review.append(el('p',{text:'• '+t})));root.append(review);
     const list=el('div',{class:'card'});list.append(el('h3',{text:'가상 사례와 결과'}));
     (data?.cases||cases).forEach(c=>{const result=data?.results.find(r=>r.id===c.id), count=resultRuns(result).length;const details=el('details',{style:'padding:12px 0;border-bottom:1px solid var(--line)'});details.append(el('summary',{text:c.title+(count?' · '+count+'/'+repeatCount()+'회'+(count>=repeatCount()?' 생성 완료':' 완료 · 이어하기 대기'):' · 대기')}));
-      const j=c.job,source=j.kind==='subject'?j.items.map(i=>'['+i.level+'] '+i.domain+' — '+i.criteria+(i.memo?' (관찰 메모: '+i.memo+')':'')):j.kind==='activity'?j.acts.map(a=>a.actName+': '+a.actContent+' '+a.memo):j.phrases;
+      const j=c.job,source=j.kind==='subject'?j.items.map(i=>'['+i.level+'] '+i.domain+' — '+i.criteria+(i.lesson?' (수업 활동: '+i.lesson+')':'')+(i.memo?' (관찰 메모: '+i.memo+')':'')):j.kind==='activity'?j.acts.map(a=>a.actName+': '+a.actContent+' '+a.memo):j.phrases;
       source.concat(j.trait?['개인 특성: '+j.trait]:[]).forEach(t=>details.append(el('p',{text:t})));
       if(result&&count)details.append(renderRuns(result,j));list.append(details);});root.append(list);
   }

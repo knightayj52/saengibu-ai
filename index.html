@@ -4563,8 +4563,10 @@ async function runImport() {
         // 이미 있는 항목이면 지금 저장된 내용과 같은지 (같으면 넣을 필요 없음, 다르면 체크 시 기존 항목을 바꿈)
         const same = at >= 0 && r.every((v, i) => (kind !== 'subject' && i === CFW[kind] - 1) || squash(v) === squash(CF.rows[at][i]));
         // 교과: 기존 항목과 성취기준·수준 설명은 같고 비어 있던 수업 활동만 새로 채우는 줄 → 기본으로 체크 (평가계획을 다시 가져와 수업 활동만 채우는 경우)
-        const lessonOnly = kind === 'subject' && at >= 0 && !same && !!squash(r[6]) && !squash(S(CF.rows[at][6])) && r.every((v, i) => i === 6 || squash(v) === squash(CF.rows[at][i]));
-        return { row: r, bad, near, fixed, dup: at >= 0 || again, at, same, again, lessonOnly, on: !again && (at < 0 || lessonOnly) }; });
+        const diffAt = at >= 0 ? r.map((v, i) => i).filter(i => !((kind !== 'subject' && i === CFW[kind] - 1) || squash(r[i]) === squash(CF.rows[at][i]))) : [];
+        const lessonNew = kind === 'subject' && at >= 0 && !!squash(r[6]) && !squash(S(CF.rows[at][6]));   // 기존 항목의 수업 활동이 비어 있고 문서에는 있음
+        const lessonOnly = lessonNew && diffAt.every(i => i === 6);
+        return { row: r, bad, near, fixed, dup: at >= 0 || again, at, same, again, diffAt, lessonNew, lessonOnly, on: !again && (at < 0 || lessonOnly) }; });
     busy('');
     if (!items.length) { toast(`문서에서 ${P.what}을(를) 찾지 못했습니다. 다른 파일이거나 표가 그림으로 들어 있을 수 있습니다.`, 8000); return; }
     CF.imp = { kind, items, canCheck, truncated: out.truncated, name: src ? src.name : '붙여넣은 글' };
@@ -4599,10 +4601,13 @@ function importPreview() {
   if (nBad) box.append(el('div', { class: 'msg err', text: `⚠ ${nBad}줄에 원문에서 찾을 수 없는 글이 있습니다(빨간 칸). AI가 문장을 바꿨거나 지어냈을 수 있으니 꼭 확인하세요.` }));
   else if (imp.canCheck) box.append(el('div', { class: 'msg ok', text: '✓ 모든 글이 올린 파일에 그대로 있는 문장입니다. (칸이 맞게 나뉘었는지만 확인하세요)' }));
   if (nFix) box.append(el('div', { class: 'msg info', text: `AI가 낱말을 바꾸거나 빠뜨린 ${nFix}곳은 올린 파일의 문장으로 자동으로 바로잡았습니다. 바로잡은 칸 아래에 AI가 옮겼던 글을 남겨 두었습니다(노란색이 달랐던 글자).` }));
-  else box.append(el('div', { class: 'msg info', text: 'PDF·사진은 앱이 원문 글자를 꺼낼 수 없어 자동 대조를 못 합니다. 문서와 직접 비교해 확인해 주세요.' }));
+  else if (!imp.canCheck) box.append(el('div', { class: 'msg info', text: 'PDF·사진은 앱이 원문 글자를 꺼낼 수 없어 자동 대조를 못 합니다. 문서와 직접 비교해 확인해 주세요.' }));
   const nLesson = imp.items.filter(x => x.lessonOnly).length;
   if (nLesson) box.append(el('div', { class: 'msg ok', text: `✓ 이미 있는 ${nLesson}줄에 비어 있던 "수업 활동"을 찾아 채웁니다(체크해 두었습니다). 추가하면 AI가 이 수업 장면 안에서 글을 씁니다.` }));
-  if (nDup - nLesson) box.append(el('div', { class: 'msg info', text: `이미 항목에 있는 ${nDup - nLesson}줄은 체크를 꺼 두었습니다. 그중 "기존과 내용이 다름"으로 표시된 줄은 체크하면 기존 항목을 이 내용으로 바꿉니다.` }));
+  const fillLesson = it => { if (!(it.lessonNew && it.at >= 0 && CF.rows[it.at])) return; CF.rows[it.at][6] = it.row[6]; it.lessonNew = false; it.lessonOnly = false; it.on = false; it.filled = true; };
+  const nLessonMore = imp.items.filter(x => x.lessonNew && !x.lessonOnly).length;
+  if (nDup - nLesson) box.append(el('div', { class: 'msg info' }, [`이미 항목에 있는 ${nDup - nLesson}줄은 체크를 꺼 두었습니다. "기존과 내용이 다름" 줄은 성취기준이나 수준 문장이 지금 저장된 것과 다른 줄이라, 체크하면 기존 항목이 이 내용으로 바뀌고 체크 시트도 다시 맞춰야 합니다. 어느 칸이 다른지 줄마다 적어 두었습니다.`]
+    .concat(nLessonMore ? [' ', el('button', { class: 'btn line sm', type: 'button', text: `이 ${nLessonMore}줄도 수업 활동만 채우기 (성취기준·수준 문장은 기존 그대로)`, onclick: () => { imp.items.forEach(fillLesson); cfTouch(); renderConfig(); toast(`${nLessonMore}줄의 수업 활동을 채웠습니다. [저장]을 눌러 주세요.`, 5000); } })] : [])));
   imp.items.forEach(it => {
     const card = el('label', { class: 'cfpv' + (it.bad.some(Boolean) ? ' warn' : '') });
     card.append(el('input', { type: 'checkbox', checked: it.on, onchange: e => { it.on = e.target.checked; paint(); } }),
@@ -4613,7 +4618,8 @@ function importPreview() {
         const notes = (it.fixed[i] || []).map(fx => { const dm = diffMarks(fx.was, fx.src); return el('p', { class: 'src' }, [el('b', { text: '✓ 파일 글로 바로잡음 ' }), 'AI가 옮긴 글: '].concat(markSpans(dm[0]))); });
         if (it.bad[i]) notes.push(el('p', { class: 'src', text: '↳ 올린 파일에서 비슷한 문장을 찾지 못했습니다. AI가 지어냈거나 여러 칸의 글을 합친 것일 수 있습니다.' }));
         return notes.length ? el('div', null, [p].concat(notes)) : p;
-      }).concat(it.dup ? [el('p', null, [el('span', { class: 'tag', text: it.again ? '위와 같은 항목' : it.same ? '이미 있음 (내용 같음)' : it.lessonOnly ? '이미 있음 — 수업 활동만 새로 채움 (체크하면 채워짐)' : '이미 있음 — 기존과 내용이 다름 (체크하면 기존 항목을 바꿈)', style: it.at >= 0 && !it.same ? 'background:var(--soft);color:var(--navy)' : '' })])] : [])));
+      }).concat(it.dup ? [el('p', { class: 'row' }, [el('span', { class: 'tag', text: it.again ? '위와 같은 항목' : it.filled ? '수업 활동을 채웠음 (저장하면 반영)' : it.same ? '이미 있음 (내용 같음)' : it.lessonOnly ? '이미 있음 — 수업 활동만 새로 채움 (체크하면 채워짐)' : '이미 있음 — 기존과 내용이 다름 (체크하면 기존 항목을 바꿈)' + (it.diffAt.length ? ' · 다른 칸: ' + it.diffAt.map(i => labels[i]).join(', ') : ''), style: it.at >= 0 && !it.same ? 'background:var(--soft);color:var(--navy)' : '' })]
+        .concat(it.lessonNew && !it.lessonOnly ? [el('button', { class: 'btn line sm', type: 'button', text: '수업 활동만 채우기', title: '성취기준·수준 문장은 지금 저장된 것을 그대로 두고 수업 활동 칸만 이 내용으로 채웁니다', onclick: () => { fillLesson(it); cfTouch(); renderConfig(); } })] : []))] : [])));
     box.append(card);
   });
   btn.onclick = () => { const add = imp.items.filter(x => x.on); add.forEach(x => { const a = x.row.slice(); while (a.length < CFW[kind]) a.push('');

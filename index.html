@@ -270,6 +270,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
     <div><b>생활기록부 AI 도우미</b><small id="verLabel">웹앱</small></div>
   </div>
   <div class="top-actions">
+    <button type="button" class="appearance-trigger" data-open-guide title="사용 설명 영상 보기"><span aria-hidden="true">▶</span><span>사용 설명 영상</span></button>
     <button type="button" class="appearance-trigger" data-open-appearance aria-haspopup="dialog" aria-controls="appearanceDialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.3 1.6 1.6 0 0 1 1.2-2.7H18a3 3 0 0 0 3-3 9 9 0 0 0-9-9Z"/><circle cx="7.5" cy="10" r="1"/><circle cx="11" cy="6.5" r="1"/><circle cx="16" cy="8" r="1"/></svg>화면 꾸미기</button>
   <div id="userBox" hidden>
     <span id="saveState" hidden role="status"></span>
@@ -291,6 +292,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
   <button type="button" data-view="neis"><span class="nav-icon" aria-hidden="true">06</span>NEIS 입력</button>
   <button type="button" data-view="settings"><span class="nav-icon" aria-hidden="true">⚙</span>설정</button>
   <button type="button" data-view="quality"><span class="nav-icon" aria-hidden="true">✦</span>AI 품질 테스트</button>
+  <button type="button" data-open-guide><span class="nav-icon" aria-hidden="true">▶</span>사용 설명 영상</button>
   <div class="nav-foot">작은 관찰이 모여<br>아이의 성장이 됩니다.<br><b>영쌤클래스</b></div>
 </nav>
 
@@ -4935,5 +4937,6 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
 </script>
 <script src="neis-transfer.js?v=20261102-store-1"></script>
 <script src="quality-test.js?v=20261105-1"></script>
+<script src="guide-video.js"></script>
 </body>
 </html>

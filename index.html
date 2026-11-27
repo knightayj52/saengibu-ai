@@ -653,7 +653,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 
 /* ───────── 1. 앱 설정 ───────── */
 const CONFIG = {
-  VERSION: 'web 1.4.1',
+  VERSION: 'web 1.4.2',
   CLIENT_ID: '522445423766-m3cop5vh489598e0hkefumd0r202tncp.apps.googleusercontent.com',
   PICKER_KEY: 'AIzaSyDuMaSWfi7yfybCUJnUvghOcirBA5JzXoE',
   APP_ID: '522445423766',                                   // Cloud 프로젝트 번호 (Picker가 고른 파일에 drive.file 권한을 붙이는 데 필요)
@@ -4929,6 +4929,15 @@ const IMPORT_SPEC = {
 // [1.4] 성취기준 코드([4사09-01])로 같은 항목 찾기 — 문서마다 성취기준 문장의 띄어쓰기·줄바꿈·끝말이 조금씩 달라도 같은 항목으로 봄
 const critCodes = s => uniq((S(s).match(/\[\s*\d{1,2}\s?[가-힣]{1,3}\s?\d{2}\s?-\s?\d{2}\s*\]/g) || []).map(x => x.replace(/\s/g, ''))).sort();
 const codeKey = r => { const c = critCodes(r[2]); return c.length ? squash(r[0]) + '|' + c.join('') : ''; };
+// 같은 성취기준인가 [1.4.2]: 글자가 같거나 / 코드가 둘 다 있으면 코드가 같고 문장이 대체로 같을 때 / 한쪽이라도 코드가 없으면 문장이 거의 같을 때(마침표·한두 글자 차이)
+// — 코드 없이 낱말 하나만 다른 성취기준("…덧셈을 한다"/"…뺄셈을 한다")을 같은 것으로 보지 않도록 기준을 높게 둠
+const critBody = s => S(s).replace(/\[\s*\d{1,2}\s?[가-힣]{1,3}\s?\d{2}\s?-\s?\d{2}\s*\]/g, ' ');
+function sameCrit(a, b) {
+  if (squash(a) === squash(b)) return true;
+  const ca = critCodes(a).join(), cb = critCodes(b).join();
+  if (ca && cb) return ca === cb && textSim(critBody(a), critBody(b)) >= 0.8;
+  return squash(critBody(a)).length >= 8 && textSim(critBody(a), critBody(b)) >= 0.95;
+}
 // 줄 단위로 합치기: a의 줄을 그대로 두고, b의 줄 가운데 a에 없는 것만 뒤에 붙임
 function unionLines(a, b) {
   const out = S(a).split('\n').map(x => x.trim()).filter(Boolean); let acc = out.map(squash).join('\u0001');
@@ -5057,7 +5066,9 @@ async function runImport() {
     const haveAt = new Map(), haveCode = new Map(), seen = new Set();
     CF.rows.forEach((r, i) => { const k = squash(P.key(r)); if (!haveAt.has(k)) haveAt.set(k, i); const c = P.altKey ? P.altKey(r) : ''; if (c) haveCode.set(c, haveCode.has(c) ? -2 : i); });
     // 기존 항목 찾기: 글자가 같은 것 → 없으면 성취기준 코드가 같은 것(그 코드의 항목이 하나뿐일 때)
-    const findAt = r => { const k = squash(P.key(r)); if (haveAt.has(k)) return haveAt.get(k); const c = P.altKey ? P.altKey(r) : ''; return c && haveCode.has(c) && haveCode.get(c) >= 0 ? haveCode.get(c) : -1; };
+    const findAt = r => { const k = squash(P.key(r)); if (haveAt.has(k)) return haveAt.get(k); const c = P.altKey ? P.altKey(r) : ''; if (c && haveCode.has(c) && haveCode.get(c) >= 0) return haveCode.get(c);
+      if (kind !== 'subject') return -1;      // [1.4.2] 코드가 없는 문서: 같은 과목에서 문장이 거의 같은 항목이 하나뿐이면 그것
+      const near = CF.rows.map((row, i) => squash(row[0]) === squash(r[0]) && sameCrit(r[2], row[2]) ? i : -1).filter(i => i >= 0); return near.length === 1 ? near[0] : -1; };
     const segs = canCheck ? uniq(text.split(/\n|\|/).map(x => x.trim()).filter(x => x.length >= 4)) : [];
     let found = arr.filter(o => o && typeof o === 'object').map(o => P.row(o).map(v => S(v).replace(/\r/g, '').trim()))
       .filter(r => P.need.every(i => r[i]))
@@ -5070,7 +5081,8 @@ async function runImport() {
         return { row: r, bad, near, fixed }; });
     // [1.4] 교과: 같은 성취기준이 여러 곳(요약 표·기준안·다른 토막·다른 파일)에서 나오면 하나로 합침 — 빈 칸은 서로 채우고 수업 활동은 줄을 모음
     if (kind === 'subject') { const by = new Map(), merged = [];
-      found.forEach(x => { const k = P.altKey(x.row) || squash(P.key(x.row)), m = by.get(k); if (!m) { by.set(k, x); merged.push(x); return; }
+      found.forEach(x => { const k = P.altKey(x.row) || squash(P.key(x.row)), m = by.get(k) || merged.find(y => squash(y.row[0]) === squash(x.row[0]) && sameCrit(y.row[2], x.row[2])); if (!m) { by.set(k, x); merged.push(x); return; }
+        if (!critCodes(m.row[2]).length && critCodes(x.row[2]).length) { m.row[2] = x.row[2]; m.bad[2] = x.bad[2]; m.fixed[2] = x.fixed[2]; }      // 코드가 붙은 쪽의 성취기준 문장을 씀
         x.row.forEach((v, i) => { if (!v) return; if (i === 6) { m.row[6] = unionLines(m.row[6], v); m.bad[6] = m.bad[6] || x.bad[6]; m.fixed[6] = m.fixed[6].concat(x.fixed[6]); } else if (!m.row[i]) { m.row[i] = v; m.bad[i] = x.bad[i]; m.fixed[i] = x.fixed[i]; } }); });
       found = merged; }
     const items = found.map(x => { const r = x.row, at = findAt(r), k = squash(P.key(r)), again = seen.has(k); seen.add(k);
@@ -5079,7 +5091,7 @@ async function runImport() {
         const lessonNew = kind === 'subject' && !!have && squash(unionLines(have[6], r[6])) !== squash(S(have[6]));
         // 이미 있는 항목이면 지금 저장된 내용과 같은지 — 문서에 없는 칸(빈칸)은 다르다고 보지 않음
         const diffAt = have ? r.map((v, i) => i).filter(i => !((kind !== 'subject' && i === CFW[kind] - 1) || (kind === 'subject' && i === 6) || (kind === 'subject' && !squash(r[i])) || squash(r[i]) === squash(have[i])
-          || (kind === 'subject' && i === 2 && critCodes(r[2]).length && critCodes(r[2]).join() === critCodes(have[2]).join() && textSim(r[2], have[2]) >= 0.8))) : [];      // 코드가 같고 문장이 거의 같으면(마침표·띄어쓰기 차이) 같은 성취기준
+          || (kind === 'subject' && i === 2 && sameCrit(r[2], have[2])))) : [];      // 코드가 같고 문장이 거의 같으면(마침표·띄어쓰기 차이) 같은 성취기준
         const same = !!have && !diffAt.length && !lessonNew, lessonOnly = lessonNew && !diffAt.length;
         return Object.assign(x, { dup: at >= 0 || again, at, same, again, diffAt: diffAt.concat(lessonNew && diffAt.length ? [6] : []), lessonNew, lessonOnly, lessonAppend: lessonNew && !!squash(S(have[6])), on: !again && (at < 0 || lessonOnly) }); });
     busy('');

@@ -19,6 +19,7 @@ const cfg = f => f.grid('교과평가설정', 30, 7).slice(3).filter(r => r[2] |
           ch: ch.length, chMax: Math.max(...ch.map(c => c.length)), chHead: ch.every(c => /^국어 수행평가 기준안/.test(c)), chAll: ch.join('\n') === big, small: importChunks('짧은 문서').length,
           ch2: ch2.length, ch2Head: ch2.every(c => c.startsWith('| 과목 | 성취기준')), ch2Max: Math.max(...ch2.map(c => c.length)), ch2Rows: ch2.join('\n').split('\n').filter(l => /^\| 국어/.test(l)).length,
           codes: critCodes('[4사09-01] 생활 주변에서\n[4사 09-02] 다른 것').join(), key: [codeKey(['사회', '', '[4사09-01] 생활']), codeKey(['사회', '', '코드 없음'])],
+          crit: [sameCrit('[4수01-05] 받아올림이 있는 덧셈을 한다.', '[4수01-05] 받아올림이 있는  덧셈을 한다'), sameCrit('[4수01-05] 받아올림이 있는 덧셈을 한다.', '받아올림이 있는 덧셈을 한다'), sameCrit('세 자리 수의 덧셈의 계산 원리를 이해하고 그 계산을 할 수 있다.', '세 자리 수의 뺄셈의 계산 원리를 이해하고 그 계산을 할 수 있다.'), sameCrit('[4수01-05] 세 자리 수의 덧셈을 한다.', '[4수01-06] 세 자리 수의 덧셈을 한다.')],
           union: unionLines('가나다라.\n마바사', '가나 다라.\n새로운 줄\n마바사\n또 새 줄'),
           adv: finalCheck('원인을 올바르게 파악함. 방안을 올바르게 제안함. 모습을 올바르게 도출함.', []), adv2: finalCheck('원인을 올바르게 파악함. 방안을 바르게 제안함. 친구에게 설명함. 친구에게 물음. 친구에게 알림.', []),
           comma: [lessonScenes('우리 지역 문제 조사하기, 해결 방안 토의하기, 캠페인 활동하기'), lessonScenes('우리나라 도시의 인구, 교통, 산업 특징을 조사하고 정리함'), lessonScenes('모둠별로 우리 지역의 문제를 조사한 뒤 발표 자료를 만들어 발표함 (태블릿으로 자료를 찾고 발표 자료를 만듦)')],
@@ -34,6 +35,7 @@ const cfg = f => f.grid('교과평가설정', 30, 7).slice(3).filter(r => r[2] |
       ok(r.ch >= 2 && r.chMax <= 28000 && r.chHead && r.chAll && r.small === 1, '긴 문서: 28,000자 이하 토막으로, 새 기준안이 시작하는 줄에서 끊고, 빠지는 글자 없음 (짧은 문서는 그대로 한 번에)', [r.ch, r.chMax, r.chHead, r.chAll]);
       ok(r.ch2 >= 2 && r.ch2Head && r.ch2Max <= 28000 && r.ch2Rows === 300, '한 토막보다 큰 표: 줄 단위로 나누고 토막마다 표 머리 줄을 되풀이', [r.ch2, r.ch2Head, r.ch2Max, r.ch2Rows]);
       ok(r.codes === '[4사09-01],[4사09-02]' && r.key[0] === '사회|[4사09-01]' && r.key[1] === '', '성취기준 코드 읽기 (띄어쓰기 달라도 같은 코드)', [r.codes, r.key]);
+      ok(r.crit.join() === 'true,true,false,false', '같은 성취기준 판단: 마침표·띄어쓰기·코드 유무만 다르면 같은 것, 낱말이 다르거나("덧셈"/"뺄셈") 코드가 다르면 다른 것', r.crit);
       ok(r.union === '가나다라.\n마바사\n새로운 줄\n또 새 줄', '수업 활동 합치기: 이미 있는 줄(띄어쓰기만 다른 것 포함)은 두고 새 줄만 덧붙임', r.union);
       ok(r.adv.some(x => /같은 꾸밈말 3번: 올바르게/.test(x)) && !r.adv2.some(x => /꾸밈말/.test(x)), '최종 점검: 같은 꾸밈말 3번이면 표시 ("친구에게" 같은 낱말은 세지 않음)', [r.adv, r.adv2]);
       ok(r.lead.length === 1 && /이끌/.test(r.lead[0]) && /면밀/.test(r.lead[0]), '근거 대조: "이끌어 냄"(도출)은 표시하지 않고, "모둠을 이끌며"·"면밀히"는 표시', r.lead);
@@ -47,7 +49,7 @@ const cfg = f => f.grid('교과평가설정', 30, 7).slice(3).filter(r => r[2] |
         '| 수업·평가 주안점 | 여러 지역의 문제에 대해 살펴봄. |', '선택한 문제의 발생 원인을 조사해 봅시다.'].join('\n');
       const answer = JSON.stringify([
         { subject: '수학', domain: '', criteria: '[4수01-05] 받아올림이 있는  덧셈을 한다', high: '', mid: '', low: '', lesson: '수 모형으로 받아올림을 알아봄.\n생활 속 덧셈 문제를 만들어 짝과 바꾸어 풂.\n세로셈으로 계산해 봅시다.' },
-        { subject: '국어', domain: '', criteria: '[4국02-04] 글에 나타난 사실과 의견을 구분한다.', high: '', mid: '', low: '', lesson: '다른 의견이 담긴 글을 읽고 글쓴이의 의견을 비교하며 친구들과 나눔\n글쓴이의 의견을 찾아 써 봅시다.' },
+        { subject: '국어', domain: '', criteria: '글에 나타난 사실과 의견을 구분한다', high: '', mid: '', low: '', lesson: '다른 의견이 담긴 글을 읽고 글쓴이의 의견을 비교하며 친구들과 나눔\n글쓴이의 의견을 찾아 써 봅시다.' },
         { subject: '사회', domain: '정치', criteria: '[4사09-01] 생활 주변에서 찾을 수 있는 여러 가지 문제를 파악한다.', high: '문제의 원인을 올바르게 파악하여 해결 방안을 제안한다.', mid: '문제의 원인을 파악하여 해결 방안을 제안한다.', low: '문제의 원인을 생각해서 실천 방안을 제안할 수 있다.', lesson: '여러 지역의 문제에 대해 살펴봄.\n선택한 문제의 발생 원인을 조사해 봅시다.' }]);
       const t = await setup({ reply: pr => isImport(pr) ? answer : '모둠 활동에서 친구의 의견을 듣고 자신의 생각을 말함.' }), { p, f } = t;
       const before = cfg(f).map(r => r.join('|')), checksBefore = JSON.stringify(f.grid('교과평가체크', 12, 10));
@@ -59,13 +61,13 @@ const cfg = f => f.grid('교과평가설정', 30, 7).slice(3).filter(r => r[2] |
       const cards = await p.locator('#cfPreview .cfpv').evaluateAll(els => els.map(e => ({ on: e.querySelector('input').checked, text: e.innerText.replace(/\s+/g, ' ') })));
       ok(cards.length === 3 && cards.every(c => c.on), '미리보기 3줄이 모두 체크된 채로 나옴', cards.map(c => [c.on, c.text.slice(0, 40)]));
       ok(/수업 활동만 새로 채움/.test(cards[0].text) && !/기존과 내용이 다름/.test(cards[0].text), '수학: 성취기준 문장의 마침표·띄어쓰기가 달라도 코드([4수01-05])로 기존 항목을 찾아 "수업 활동만 새로 채움"', cards[0].text.slice(-120));
-      ok(/수업 활동에 새 줄을 덧붙임/.test(cards[1].text), '국어: 수업 활동이 이미 적혀 있으면 "새 줄을 덧붙임"', cards[1].text.slice(-120));
+      ok(/수업 활동에 새 줄을 덧붙임/.test(cards[1].text) && !/기존과 내용이 다름/.test(cards[1].text), '국어: 문서에 코드가 없어도 문장이 거의 같으면 같은 항목으로 찾고, 수업 활동이 이미 적혀 있으면 "새 줄을 덧붙임"', cards[1].text.slice(-120));
       ok(!/이미 있음/.test(cards[2].text), '사회: 없던 성취기준은 새 항목');
       await p.locator('#cfPreview button', { hasText: /선택한 3줄 추가/ }).click(); await wait(200);
       const rows = await p.evaluate(() => CF.rows.map(r => r.slice()));
       const math = rows.find(r => r[0] === '수학'), kor = rows.find(r => r[0] === '국어'), soc = rows.find(r => r[0] === '사회');
       ok(math[2] === '[4수01-05] 받아올림이 있는 덧셈을 한다.' && math[3] === '받아올림이 있는 덧셈을 계산하고 과정을 설명함.' && math[6] === '수 모형으로 받아올림을 알아봄.\n생활 속 덧셈 문제를 만들어 짝과 바꾸어 풂.\n세로셈으로 계산해 봅시다.', '수학: 성취기준·수준 문장은 기존 글자 그대로, 수업 활동만 채워짐', math);
-      ok(kor[6] === '다른 의견이 담긴 글을 읽고 글쓴이의 의견을 비교하며 친구들과 나눔\n글쓴이의 의견을 찾아 써 봅시다.', '국어: 적어 둔 수업 활동 뒤에 새 줄만 덧붙음 (같은 줄은 겹치지 않음)', kor[6]);
+      ok(kor[2] === '[4국02-04] 글에 나타난 사실과 의견을 구분한다.' && kor[6] === '다른 의견이 담긴 글을 읽고 글쓴이의 의견을 비교하며 친구들과 나눔\n글쓴이의 의견을 찾아 써 봅시다.', '국어: 적어 둔 수업 활동 뒤에 새 줄만 덧붙음 (같은 줄은 겹치지 않음)', kor[6]);
       ok(rows.length === 3 && soc && soc[1] === '정치' && soc[5] === '문제의 원인을 생각해서 실천 방안을 제안할 수 있다.', '사회: 새 항목으로 추가', soc);
       // 사회는 빼고(체크 시트를 다시 맞추지 않는 경우) 저장 → 수업 활동만 바뀌므로 체크는 그대로
       await p.evaluate(() => { CF.rows = CF.rows.filter(r => r[0] !== '사회'); renderConfig(); }); await p.click('#cfSave'); await t.idle(); await wait(300);

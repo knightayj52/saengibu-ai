@@ -134,7 +134,7 @@ const QualityTest = (() => {
         if(stopped)break;
       }
       const p=progress();
-      message=stopped?'중지했습니다. 완료한 회차는 보관했습니다.':`가상 사례 ${p.completed}개 · 반복 결과 ${p.runs}개 생성을 마쳤습니다. 결과 파일을 다운로드해 검토를 요청해 주세요.`;
+      message=stopped?'중지했습니다. 완료한 회차는 보관했습니다.':`가상 사례 ${p.completed}개 · 반복 결과 ${p.runs}개 생성을 마쳤습니다. 결과 파일을 내려받아 문장을 직접 읽어 보세요.`;
     } catch(e){data.lastError=clean({at:new Date().toISOString(),message:e.message},key);message=data.lastError.message;}
     finally{running=false;data.updatedAt=new Date().toISOString();save();render();}
   }
@@ -175,7 +175,7 @@ const QualityTest = (() => {
     if(storageError)card.append(el('p',{class:'msg err',text:'브라우저에 결과를 보관하지 못했습니다. 화면을 닫기 전에 결과 파일을 다운로드해 주세요.'}));
     if(data?.appVersion!==undefined&&data.appVersion!==CONFIG.VERSION)card.append(el('p',{text:'이전 앱 버전의 결과입니다. 새 테스트를 시작해 주세요.'}));
     root.append(card);paintProgress();
-    root.append(el('p',{text:'기존 18개 입력은 그대로 유지하고, 항목별 관찰 메모가 있는 교과 사례 3개를 추가했습니다. 같은 모델·분량·마무리 설정으로 비교하세요. 새 테스트 전 결과는 비교용으로 보관하여 다음 다운로드에 함께 넣습니다.'}),el('p',{class:'muted',text:'교과 메모 사례는 앱의 항목별 메모 지원 여부에 따라 실제 생성 근거 반영이 달라집니다. 근거 대조는 앱의 evidenceFlags 검사를 사용하며, 주의 낱말 표시가 없다고 의미 오류가 없다는 뜻은 아닙니다.'}));
+    root.append(el('p',{text:'가상 사례는 모두 24개입니다(기본 18개 + 관찰 메모가 있는 교과 3개 + 수업 활동이 있는 교과 3개). 같은 모델·분량·마무리 설정으로 비교하세요. 새 테스트 전 결과는 비교용으로 보관하여 다음 다운로드에 함께 넣습니다.'}),el('p',{class:'muted',text:'교과 메모 사례는 앱의 항목별 메모 지원 여부에 따라 실제 생성 근거 반영이 달라집니다. 근거 대조는 결과 검토 화면과 같은 검사를 쓰며, 주의 낱말 표시가 없다고 의미 오류가 없다는 뜻은 아닙니다.'}));
     const review=el('div',{class:'card'});review.append(el('h3',{text:'생성 후 확인할 기준 — 자동 검사 통과가 품질 합격은 아닙니다'}));rubric.forEach(t=>review.append(el('p',{text:'• '+t})));root.append(review);
     const list=el('div',{class:'card'});list.append(el('h3',{text:'가상 사례와 결과'}));
     (data?.cases||cases).forEach(c=>{const result=data?.results.find(r=>r.id===c.id), count=resultRuns(result).length;const details=el('details',{style:'padding:12px 0;border-bottom:1px solid var(--line)'});details.append(el('summary',{text:c.title+(count?' · '+count+'/'+repeatCount()+'회'+(count>=repeatCount()?' 생성 완료':' 완료 · 이어하기 대기'):' · 대기')}));

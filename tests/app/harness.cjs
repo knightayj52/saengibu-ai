@@ -78,7 +78,7 @@ async function setup(opts = {}) {
 async function generate(t) {
   await t.go('gen'); await t.p.click('#btnGenStart');
   await t.p.waitForFunction(() => !GEN.running && (GEN.log.length > 0 || /⚠|마쳤|중지|멈췄/.test(GEN.msg || '')), null, { timeout: 120000 });
-  await t.idle();
+  await t.idle(); await t.p.waitForFunction(() => State.simShown || !GEN.log.some(x => x.ok), null, { timeout: 10000 }).catch(() => {});   // 끝난 뒤 결과 다시 읽기·유사도 표시까지
 }
 // 체크 시트에서 한 수준 행의 학생별 값 { 이름: true/false } — title 일부, 과목, 수준, 같은 과목 안 몇 번째 기준(0부터)
 function levelRow(f, subject, level, nth = 0) {

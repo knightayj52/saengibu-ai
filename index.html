@@ -653,7 +653,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 
 /* ───────── 1. 앱 설정 ───────── */
 const CONFIG = {
-  VERSION: 'web 1.4',
+  VERSION: 'web 1.4.1',
   CLIENT_ID: '522445423766-m3cop5vh489598e0hkefumd0r202tncp.apps.googleusercontent.com',
   PICKER_KEY: 'AIzaSyDuMaSWfi7yfybCUJnUvghOcirBA5JzXoE',
   APP_ID: '522445423766',                                   // Cloud 프로젝트 번호 (Picker가 고른 파일에 drive.file 권한을 붙이는 데 필요)
@@ -3521,7 +3521,7 @@ ${_getSelectionGuide(items.length, 'subject')}
   · "일부를 ~할 수 있다", "도움을 받아 ~한다"처럼 기초 단계 문장 → 기초를 익히며 노력하는 과정과 성장 가능성 중심으로 서술
 - 평가 등급·수준·단계·도달도 같은 말은 어떤 형태로도 쓰지 말 것. 활동 모습과 성장만 서술.
 - 성취 서술문을 그대로 옮겨 적거나 어미만 바꿔 쓰지 말 것. 서술문의 행동·대상·조건(도움·일부·설명 등)은 그대로 두고, 교실에서 그 행동을 하는 학생의 모습으로 표현을 바꾸어 쓸 것. 표현을 바꾸는 것과 사실을 더하는 것은 다름 — 새 활동·도구·결과·태도를 만들지 말 것.
-- 수업 활동이 적힌 성취기준은 그 활동 안의 장면(읽은 글, 다룬 자료, 만든 것, 나눈 활동 등)에서 학생의 모습을 쓸 것. 수업 활동은 반 전체가 한 일이므로 "무엇을 했는가"만 가져오고, 이 학생이 거기서 어느 정도 해냈는지는 성취 서술문의 범위까지만 쓸 것. 수업 활동의 문장을 그대로 옮기지 말고 서술문의 행동과 이어지는 장면만 골라 쓸 것. 단원 번호·단원명("3. 덧셈과 뺄셈 활동에서" 같은 표현)은 쓰지 말고 활동 자체만 쓸 것. 수업 활동에 없는 장면·도구·결과물은 만들지 말 것.${items.some(i => i.picked) ? '\n- "이 학생의 글에 쓸 장면"이 적힌 성취기준은 그 장면을 글에 반드시 넣되 그 장면만 쓸 것(같은 반 학생들의 글이 서로 달라지도록 학생마다 다른 장면을 나누어 준 것임). 장면은 "~하는 활동에서", "~을 살펴본 뒤"처럼 성취 모습의 배경으로 쓰고, 적히지 않은 다른 수업 장면을 떠올려 덧붙이지 말 것.' : ''}
+- 수업 활동이 적힌 성취기준은 그 활동 안의 장면(읽은 글, 다룬 자료, 만든 것, 나눈 활동 등)에서 학생의 모습을 쓸 것. 수업 활동은 반 전체가 한 일이므로 "무엇을 했는가"만 가져오고, 이 학생이 거기서 어느 정도 해냈는지는 성취 서술문의 범위까지만 쓸 것. 수업 활동의 문장을 그대로 옮기지 말고 서술문의 행동과 이어지는 장면만 골라 쓸 것. 단원 번호·단원명("3. 덧셈과 뺄셈 활동에서" 같은 표현)은 쓰지 말고 활동 자체만 쓸 것. 수업 활동에 없는 장면·도구·결과물은 만들지 말 것.${items.some(i => i.picked) ? '\n- "이 학생의 글에 쓸 장면"이 적힌 성취기준은 장면을 따로 고르지 말고 거기 적힌 장면을 쓸 것(같은 반 학생들의 글이 서로 달라지도록 학생마다 다른 장면을 나누어 준 것임). 장면은 "~하는 활동에서", "~을 살펴본 뒤"처럼 성취 모습의 배경으로 넣을 것 — 장면에 적힌 일을 이 학생이 잘 해냈다고 쓰는 것이 아님. "~해 봅시다"로 끝나는 장면은 평가지의 활동 안내이므로 "~하는 활동"으로 바꾸어 쓰고, 적히지 않은 다른 수업 장면을 떠올려 덧붙이지 말 것.' : ''}
 - 같은 꾸밈말(올바르게·자세히·적극적으로 등)은 한 글에 한 번만 쓸 것. 여러 서술문에 같은 꾸밈말이 있으면 두 번째부터는 빼거나 뜻이 같은 쉬운 말(올바르게 → 바르게·알맞게)로 바꾸되, 뜻이 더 센 말(정확히·철저히·면밀히·꼼꼼히·체계적으로)로 바꾸지 말 것.
 - 관찰 메모가 있는 성취기준은 그 메모의 장면으로 첫 문장을 시작하고, 서술문은 그 장면을 받쳐 주는 식으로 이어 쓸 것. 수업 활동도 메모도 없는 성취기준은 서술문의 행동을 둘 이상의 문장으로 나누어 풀어 쓸 것(예: "계산하고 과정을 설명함" → 계산하는 모습 한 문장, 설명하는 모습 한 문장).${trait ? '\n- 학생의 개인 특성을 자연스럽게 녹여내되, 체크되지 않은 활동을 임의로 지어내지 마세요.' : ''}
 
@@ -3872,12 +3872,17 @@ function maskJob(job) {
    같은 성취기준·같은 수준에 체크된 학생들은 AI가 받는 재료가 똑같아 글도 거의 같아진다. 수업 활동(반 전체 공통)에 장면이 여러 개 적혀 있으면
    학생마다 그 가운데 1~2개씩을 돌려 가며 나누어 준다 — 반 전체가 한 활동이므로 사실이고, 글의 내용이 실제로 달라진다. 교사가 학생별로 입력할 것은 없다. */
 // 교사의 평가 방법을 적은 문장은 수업 장면이 아님 ("⇒ …을 평가함", "…평가에 반영함"). 학생이 한 활동으로서의 "서로의 의견을 평가함"은 장면이므로 남김
+const SCENE_ACT = /(?:하기|[가-힣]기|함|봄|활동|발표|토의|토론|조사|제작|실험|관찰|캠페인|놀이|체험|감상|연주|작성|탐구|표현|공유)\s*[.]?$/;
 const SCENE_SKIP = /평가에 반영|관찰하여 평가|모두를 평가|채점|배점/, SCENE_ARROW = /^[\s▪■□◦○●•·∙\-–—*※]*[⇒→▶▷➜]/;
 function lessonScenes(lesson) {
   const out = [];
   S(lesson).split(/\n+/).forEach(line => {
-    const m = /^(.*?)[(（]([^()（）]{12,})[)）]\s*$/.exec(line.trim()); if (m) line = m[2];      // "단원명 (교수학습 내용)" → 내용만 (단원명은 글에 쓰지 않음)
-    line.split(/(?<=[.!?])\s+/).forEach(raw => {
+    const m = /^(.*?)[(（]([^()（）]{12,})[)）]\s*$/.exec(line.trim()); if (m && m[1].trim().length <= 30 && !/[.!?]\s/.test(m[1].replace(/^\s*\d{1,2}[.)]\s*/, ''))) line = m[2];      // "단원명 (교수학습 내용)" → 내용만 (단원명은 글에 쓰지 않음)
+    let parts = line.split(/(?<=[.!?])\s+/);
+    // "문제 조사하기, 해결 방안 토의하기, 캠페인 활동하기"처럼 활동을 쉼표로 늘어놓은 줄 — 모든 조각이 활동을 나타내는 말로 끝날 때만 나눔("인구, 교통, 산업 특징을 조사함"은 나누지 않음) [1.4.1]
+    if (parts.length === 1) { const list = line.split(/\s*[,;]\s+|\s+\/\s+/).map(x => x.trim()).filter(Boolean);
+      if (list.length >= 2 && list.every(x => x.length >= 5 && SCENE_ACT.test(x))) parts = list; }
+    parts.forEach(raw => {
       if (SCENE_SKIP.test(raw) || (SCENE_ARROW.test(raw) && /평가/.test(raw))) return;
       let s = raw.replace(/^[\s▪■□◦○●•·∙\-–—*※⇒→▶▷➜>]+/, '').replace(/^(?:\(?\d{1,2}[.)]|[①-⑳])\s*/, '').trim();
       if ((s.match(/[(（]/g) || []).length !== (s.match(/[)）]/g) || []).length) s = s.replace(/[()（）]/g, ' ').replace(/\s+/g, ' ').trim();      // 문장을 나누다 짝이 깨진 괄호
@@ -4311,11 +4316,11 @@ async function setReviewMany(kind, rows) {
 }
 const revCountText = kind => { const rows = (State.results[kind] || []).filter(r => r.name && r.status === DONE && r.text); return `검토 ${rows.filter(reviewOf).length}/${rows.length}`; };
 // 한 건 재생성 — 지금의 체크로 새 문장을 만들어 같은 행에 덮어씀. 실패하면 기존 문장은 그대로 둠
-async function regenOne(kind, r, job) {
+async function regenOne(kind, r, job, shift) {
   if (State.data.dup.length) throw new Error('학생명단에 같은 이름이 있습니다(' + State.data.dup.join(', ') + '). 이름을 구분한 뒤 다시 시도해 주세요.');
   await ensureExtraCols(kind);
   GEN.stop = false; GEN.kindRun = kind;
-  const bp = buildPrompt(Object.assign({}, job, { reroll: 1 + Math.floor(Math.random() * 7) }), State.basePrompt);      // [1.4] 재생성은 수업 장면 조합도 바꿔서
+  const bp = buildPrompt(Object.assign({}, job, { reroll: shift || 1 + Math.floor(Math.random() * 7) }), State.basePrompt);      // [1.4] 재생성은 수업 장면 조합도 바꿔서
   const out = await generateWithLengthControl(bp.prompt, bp.lenSpec.minByte, bp.lenSpec.maxByte, bp.lenSpec.targetChars, bp.guard, {spec:bp.lenSpec,evidence:bp.evidence});
   if (!out.success) throw Object.assign(new Error(out.error + ((out.daily || out.stuck) && !isLite(_getGeminiModel()) ? ' [AI 문장 생성] 화면에서 가벼운 모델로 바꿀 수 있습니다.' : '')), { daily: !!(out.daily || out.stuck) });
   if (out.levelWords && out.levelWords.length) toast('체크한 수준보다 높게 읽힐 수 있는 표현이 남았습니다: ' + out.levelWords.join(', ') + ' — 확인해 주세요.', 8000);
@@ -4451,13 +4456,14 @@ async function regenMany(list) {
   const edited = list.filter(x => reviewOf(x.r) === '수정').length;
   if (list.length > 1 && !confirm(`선택한 ${list.length}건의 문장을 새로 만들어 지금 문장과 바꿉니다.` + (edited ? `\n\n※ 이 중 ${edited}건은 직접 고쳐 쓴 문장입니다. 재생성하면 고친 내용이 사라집니다.` : '') + ' 계속할까요?')) return;
   const kind = RV.kind, interval = _getCallInterval(); let okN = 0, lastErr = '';
+  const shift = list.length > 1 ? 1 + Math.floor(Math.random() * 7) : 0;      // [1.4.1] 여러 건: 모두 같은 만큼 밀어 학생끼리 장면이 고르게 갈리도록 (한 건: 무작위)
   RV.running = list.length > 1; RV.stopAsked = false; GEN.stop = false;
   for (let i = 0; i < list.length && !RV.stopAsked; i++) {
     const { r, job } = list[i];
     if (Auth.exp - Date.now() < 2 * 60000) { lastErr = '로그인 유지 시간이 얼마 남지 않아 멈췄습니다. 위쪽 [로그인 연장]을 누른 뒤 다시 해 주세요.'; break; }
     RV.busyKey = rvKey(r); renderResults();
     const card = document.querySelector('.rcard.busy'); if (card) card.scrollIntoView({ block: 'nearest' });
-    try { await regenOne(kind, r, job); okN++; delete RV.sel[rvKey(r)]; delete RV.draft[rvKey(r)]; }
+    try { await regenOne(kind, r, job, shift); okN++; delete RV.sel[rvKey(r)]; delete RV.draft[rvKey(r)]; }
     catch (e) { if (e.status === 401) return; lastErr = e.message; if (RV.stopAsked || e.daily) break; }
     RV.busyKey = '';
     if (i < list.length - 1 && !RV.stopAsked) { renderResults(); await GEN.wait(interval); }
@@ -4823,7 +4829,7 @@ async function xlsxToText(buf) {
       const [a, b] = (m.getAttribute('ref') || '').split(':'); if (!a || !b) return;
       const r1 = parseInt(a.replace(/\D+/g, ''), 10) - 1, r2 = parseInt(b.replace(/\D+/g, ''), 10) - 1, c1 = col(a), c2 = col(b), v = (grid[r1] || [])[c1];
       if (v == null) return;
-      for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) (grid[r] = grid[r] || [])[c] = v;
+      for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) (grid[r] = grid[r] || [])[c] = c === c1 || S(v).length <= 20 ? v : '';
     });
     const t = gridToText(grid); if (t) out.push(`[시트: ${names[i] || i + 1}]\n` + t);
   }
@@ -4846,7 +4852,8 @@ function hwpxTable(tbl) {
       const rs = span ? parseInt(span.getAttribute('rowSpan'), 10) || 1 : 1, cs = span ? parseInt(span.getAttribute('colSpan'), 10) || 1 : 1;
       const lines = [], cur = { t: '' }; Array.from(tc.children).forEach(x => hwpxNode(x, lines, cur)); if (cur.t.trim()) lines.push(cur.t.trim());
       const text = lines.join(' ');
-      for (let a = 0; a < rs; a++) for (let b = 0; b < cs; b++) (grid[r + a] = grid[r + a] || [])[c + b] = text;
+      // 병합된 칸: 세로로는 줄마다 같은 글을 채우고(과목·성취기준이 줄마다 보이게), 가로로는 짧은 글만 되풀이 — 긴 글을 칸 수만큼 되풀이하면 문서가 몇 배로 불어남 [1.4.1]
+      for (let a = 0; a < rs; a++) for (let b = 0; b < cs; b++) (grid[r + a] = grid[r + a] || [])[c + b] = b === 0 || text.length <= 20 ? text : '';
       ci = c + cs;
     }); });
   return gridToText(grid);
@@ -4861,7 +4868,8 @@ const toBase64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i 
 // 파일 → { name, text } (원문 글자를 꺼낸 경우) 또는 { name, mime, b64 } (PDF·사진: Gemini가 직접 읽음)
 async function readImportFile(file) {
   const name = file.name, ext = (name.split('.').pop() || '').toLowerCase();
-  if (file.size > IMPORT_MAX_FILE) throw new Error('파일이 너무 큽니다(15MB 초과). 필요한 쪽만 따로 저장해서 올려 주세요.');
+  const textOnly = ['hwpx', 'xlsx', 'csv', 'txt', 'tsv'].indexOf(ext) !== -1;      // 글자만 꺼내 쓰는 형식 — 그림이 많이 들어 파일이 커도 됨 [1.4.1]
+  if (file.size > (textOnly ? 300 * 1024 * 1024 : IMPORT_MAX_FILE)) throw new Error(textOnly ? '파일이 너무 큽니다(300MB 초과). 필요한 쪽만 따로 저장해서 올려 주세요.' : '파일이 너무 큽니다(15MB 초과). PDF·사진은 AI에게 통째로 보내야 해서 크기 제한이 있습니다 — 한글(hwpx) 파일로 올리거나 필요한 쪽만 따로 저장해 주세요.');
   if (ext === 'hwp') throw new Error('예전 한글 형식(.hwp)은 읽을 수 없습니다. 한글에서 [다른 이름으로 저장] → 파일 형식을 "한글 표준 문서(*.hwpx)" 또는 PDF로 바꿔 저장한 뒤 올려 주세요.');
   if (ext === 'xls') throw new Error('예전 엑셀 형식(.xls)은 읽을 수 없습니다. 엑셀에서 .xlsx로 저장한 뒤 올려 주세요.');
   const buf = await file.arrayBuffer();
@@ -4944,7 +4952,7 @@ function importChunks(text, max) {
     if (cur.length) units.push({ s: cur.join('\n') });
   });
   const out = []; let cur = '';
-  units.forEach(u => { if (cur && (cur.length + u.s.length + 1 > max || (u.head && cur.length > max * 0.55))) { out.push(cur); cur = ''; } cur += (cur ? '\n' : '') + u.s; });
+  units.forEach(u => { if (cur && (cur.length + u.s.length + 1 > max || (u.head && cur.length > max * 0.75))) { out.push(cur); cur = ''; } cur += (cur ? '\n' : '') + u.s; });
   if (cur.trim()) out.push(cur);
   return out;
 }
@@ -4982,8 +4990,11 @@ async function geminiJson(parts) {
 }
 function parseJsonArray(text) {
   let t = S(text).replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, '').trim();
-  const a = t.indexOf('['), b = t.lastIndexOf(']'); if (a === -1 || b <= a) throw new Error('AI의 답을 표로 바꾸지 못했습니다. 다시 시도해 주세요.');
+  const a = t.indexOf('['); let b = t.lastIndexOf(']'); if (a === -1) throw new Error('AI의 답을 표로 바꾸지 못했습니다. 다시 시도해 주세요.'); if (b <= a) b = t.length - 1;
   try { const v = JSON.parse(t.slice(a, b + 1)); if (Array.isArray(v)) return v; } catch (e) {}
+  for (let cut = t.lastIndexOf('}'); cut > a; cut = t.lastIndexOf('}', cut - 1)) {      // [1.4.1] 끝이 잘린 답: 마지막으로 온전히 닫힌 항목까지만
+    try { const v = JSON.parse(t.slice(a, cut + 1) + ']'); if (Array.isArray(v) && v.length) return v; } catch (e) {}
+    if (t.length - cut > 20000) break; }
   throw new Error('AI의 답을 표로 바꾸지 못했습니다. 문서가 길면 과목별로 나눠서 올려 주세요.');
 }
 // AI가 돌려준 글이 원문에 실제로 있는지 (띄어쓰기·줄바꿈 차이는 무시, 줄 단위로 확인)
@@ -5022,13 +5033,24 @@ async function runImport() {
     if (text.length > IMPORT_MAX_TEXT) throw new Error(`문서가 너무 깁니다(${Math.round(text.length / 1000)}천 자). 필요한 부분만 나눠서 올려 주세요.`);
     const bins = src ? (src.bins || (src.b64 ? [{ mime: src.mime, b64: src.b64 }] : [])) : [];
     // [1.4] 긴 문서는 토막으로 나눠 차례로 읽고 합친다 (PDF·사진이 섞이면 나눌 수 없어 한 번에)
-    const chunks = bins.length ? [text] : importChunks(text); let arr = [], truncated = false;
-    for (let i = 0; i < chunks.length; i++) {
+    const chunks = bins.length ? [text] : importChunks(text); let arr = [], truncated = false, failed = null, start = 0;
+    // [1.4.1] 앞서 같은 문서를 읽다 중간에 멈췄다면(한도 등) 읽은 데 다음 토막부터 이어서
+    const partKey = kind + '|' + chunks.length + '|' + strHash(text);
+    if (CF.impPart && CF.impPart.key === partKey && CF.impPart.next < chunks.length) { arr = CF.impPart.arr.slice(); start = CF.impPart.next; }
+    CF.impPart = null;
+    for (let i = start; i < chunks.length; i++) {
       if (chunks.length > 1) busy(`AI가 문서를 읽는 중… (${i + 1}/${chunks.length}토막 · 긴 문서라 나누어 읽습니다)`);
       const note = chunks.length > 1 ? ` — 긴 문서를 ${chunks.length}토막으로 나눈 것 중 ${i + 1}번째. 이 토막에 있는 내용만 정리하고, 앞뒤가 잘려 성취기준을 알 수 없는 조각은 건너뛸 것` : '';
       const parts = [{ text: importPrompt(kind) + (chunks[i] ? `\n\n[문서${note}]\n` + chunks[i] : '\n\n(문서는 첨부 파일입니다)') }];
       bins.forEach(bn => parts.push({ inline_data: { mime_type: bn.mime, data: bn.b64 } }));
-      const out = await geminiJson(parts); arr = arr.concat(parseJsonArray(out.text)); truncated = truncated || out.truncated;
+      try {
+        let out = await geminiJson(parts), got;
+        try { got = parseJsonArray(out.text); } catch (pe) { out = await geminiJson(parts); got = parseJsonArray(out.text); }      // 답을 표로 못 바꾸면 한 번 더
+        arr = arr.concat(got); truncated = truncated || out.truncated;
+      } catch (e) {
+        if (e.status === 401 || i === 0) throw e;                 // 첫 토막부터 안 되면 그대로 알림
+        failed = { at: i, total: chunks.length, msg: e.message }; CF.impPart = { key: partKey, arr: arr.slice(), next: i }; break;      // 읽은 데까지는 보여 주고, 다시 누르면 이어서
+      }
       if (i < chunks.length - 1) await GEN.wait(_getCallInterval());
     }
     const sq = squash(text), canCheck = !bins.length && !!text;
@@ -5061,8 +5083,8 @@ async function runImport() {
         const same = !!have && !diffAt.length && !lessonNew, lessonOnly = lessonNew && !diffAt.length;
         return Object.assign(x, { dup: at >= 0 || again, at, same, again, diffAt: diffAt.concat(lessonNew && diffAt.length ? [6] : []), lessonNew, lessonOnly, lessonAppend: lessonNew && !!squash(S(have[6])), on: !again && (at < 0 || lessonOnly) }); });
     busy('');
-    if (!items.length) { toast(`문서에서 ${josa(P.what, '을', '를')} 찾지 못했습니다. 다른 파일이거나 표가 그림으로 들어 있을 수 있습니다.`, 8000); return; }
-    CF.imp = { kind, items, canCheck, truncated, chunks: chunks.length, name: src ? src.name : '붙여넣은 글' };
+    if (!items.length) { toast(failed ? `문서의 ${failed.at + 1}번째 토막에서 멈췄습니다 — ${failed.msg} [AI로 정리하기]를 다시 누르면 그 토막부터 이어서 읽습니다.` : `문서에서 ${josa(P.what, '을', '를')} 찾지 못했습니다. 다른 파일이거나 표가 그림으로 들어 있을 수 있습니다.`, 9000); return; }
+    CF.imp = { kind, items, canCheck, truncated, chunks: chunks.length, failed, name: src ? src.name : '붙여넣은 글' };
     renderConfig();
     const pv = document.getElementById('cfPreview'); if (pv) pv.scrollIntoView({ block: 'start' });
   } catch (e) { busy(''); if (e.status !== 401) toast('가져오기 실패 — ' + e.message, 9000); }
@@ -5091,7 +5113,10 @@ function importPreview() {
   const paint = () => { const n = imp.items.filter(x => x.on).length; count.textContent = `${n}줄 선택`; btn.textContent = `선택한 ${n}줄 추가`; btn.disabled = !n; };
   box.append(el('h3', { text: `🔎 미리보기 — ${imp.name}에서 ${imp.items.length}줄을 찾았습니다` }),
     el('p', { class: 'muted', style: 'margin:4px 0 8px', text: 'AI가 옮겨 적은 것이라 틀릴 수 있습니다. 원문과 비교해 확인하고, 넣을 줄만 체크해 추가하세요. 추가한 뒤에도 고칠 수 있습니다.' }));
-  if (imp.chunks > 1) box.append(el('div', { class: 'msg info', text: `긴 문서라 ${imp.chunks}토막으로 나누어 읽고 하나로 합쳤습니다. 빠진 평가가 없는지 과목별 개수를 한 번 확인해 주세요.` }));
+  if (imp.failed) box.append(el('div', { class: 'msg err', id: 'cfPartial' }, [`⚠ 문서 ${imp.failed.total}토막 가운데 ${imp.failed.at}토막까지만 읽었습니다 — ${imp.failed.msg} 아래는 지금까지 읽은 내용입니다. `,
+    el('button', { class: 'btn sm', type: 'button', text: `${imp.failed.at + 1}번째 토막부터 이어서 읽기`, style: 'margin-left:6px', onclick: runImport }),
+    el('span', { text: ' 지금 추가해 두고 나중에 같은 파일을 다시 올려도 됩니다 — 이미 넣은 항목은 겹쳐 생기지 않습니다.' })]));
+  else if (imp.chunks > 1) box.append(el('div', { class: 'msg info', text: `긴 문서라 ${imp.chunks}토막으로 나누어 읽고 하나로 합쳤습니다. 빠진 평가가 없는지 과목별 개수를 한 번 확인해 주세요.` }));
   if (imp.truncated) box.append(el('div', { class: 'msg err', text: '문서가 길어 AI의 답이 중간에 잘렸습니다. 뒤쪽 항목이 빠졌을 수 있으니 과목별로 나눠서 다시 올려 주세요.' }));
   if (nBad) box.append(el('div', { class: 'msg err', text: `⚠ ${nBad}줄에 원문에서 찾을 수 없는 글이 있습니다(빨간 칸). AI가 문장을 바꿨거나 지어냈을 수 있으니 꼭 확인하세요.` }));
   else if (imp.canCheck) box.append(el('div', { class: 'msg ok', text: '✓ 모든 글이 올린 파일에 그대로 있는 문장입니다. (칸이 맞게 나뉘었는지만 확인하세요)' }));

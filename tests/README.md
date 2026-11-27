@@ -27,4 +27,5 @@ node tests/neis-security.test.cjs
 ## 구성
 
 - `app/fake-sheets.cjs` — 가짜 Google Sheets/Drive. 앱의 [새 시트 만들기] 요청을 그대로 받아 시트를 만들기 때문에 시트 구조를 따로 흉내 내지 않습니다.
+- `app/fixtures/plan-64p.hwpx` — 수행평가 기준안 + 평가지 32쌍으로 된 한글 파일 모형(지어낸 내용, 학생 정보 없음). `make-hwpx.py`로 다시 만들 수 있습니다.
 - `app/harness.cjs` — 임시 웹 서버, 가짜 로그인(로그인 갱신 재현), 가짜 Gemini(모델별 한도 초과 응답 흉내 포함), 공통 준비 과정.

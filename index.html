@@ -648,7 +648,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 
 /* ───────── 1. 앱 설정 ───────── */
 const CONFIG = {
-  VERSION: 'web 1.0',
+  VERSION: 'web 1.1',
   CLIENT_ID: '522445423766-m3cop5vh489598e0hkefumd0r202tncp.apps.googleusercontent.com',
   PICKER_KEY: 'AIzaSyDuMaSWfi7yfybCUJnUvghOcirBA5JzXoE',
   APP_ID: '522445423766',                                   // Cloud 프로젝트 번호 (Picker가 고른 파일에 drive.file 권한을 붙이는 데 필요)
@@ -1684,7 +1684,7 @@ const V9_DATA = {
   ],
   [
    "동아리리더",
-   "동아리 내 활동을 기획하고 관리해 풍부한 성과물을 얻도록 이끔.",
+   "동아리 내 활동을 기획하고 관리해 풍부한 성과물을 얻도록 이끎.",
    ""
   ],
   [
@@ -1754,7 +1754,7 @@ const V9_DATA = {
   ],
   [
    "소통역량",
-   "발표나 토론 시 명확한 의사 전달로 주변 친구들의 이해를 돕음.",
+   "발표나 토론 시 명확한 의사 전달로 주변 친구들의 이해를 도움.",
    ""
   ],
   [
@@ -2009,6 +2009,12 @@ const Auth = {
     const state = randomHex(16);
     SS.set('state', state); SS.set('silent', silent ? '1' : '');
     if (State.sheet) SS.set('resume', JSON.stringify({ view: State.view, cur: Cur }));
+    try {   // [1.1] 저장하지 않은 수정(결과 문장·항목 설정)을 들고 갔다가 돌아와서 되살림
+      if (State.sheet && typeof RV !== 'undefined') {     // 시트가 열려 있을 때만 갱신 — 조용한 갱신이 실패해 로그인 화면에서 다시 들어오는 경우에도 앞서 담아 둔 것을 지우지 않음
+        const keep = { id: State.sheet.id, rv: RV.draft, rvKind: RV.kind, rvGroup: RV.group, rvStu: RV.stu, cf: CF.dirty && CF.rows ? { kind: CF.kind, rows: CF.rows } : null };
+        if (Object.keys(keep.rv).length || keep.cf) SS.set('drafts', JSON.stringify(keep)); else SS.del('drafts');
+      }
+    } catch (e) {}
     const p = new URLSearchParams({
       client_id: CONFIG.CLIENT_ID, redirect_uri: REDIRECT_URI, response_type: 'token',
       scope: CONFIG.SCOPE, state: state, include_granted_scopes: 'true'
@@ -2526,8 +2532,9 @@ function attachLessons(groups, cfg) {
 const qn = key => `'${State.sheet.map[key].title.replace(/'/g, "''")}'`;
 // [웹앱 추가] 교과 설정의 G열 '수업 활동'은 열이 7개 이상인 시트에서만 읽음 (옛 v9 시트는 6열 — 저장할 때 열을 늘림)
 function cfgRangeOf(kind) { const c = CHK[kind], sh = State.sheet.map[c.config]; return kind === 'subject' && sh && sh.columnCount && sh.columnCount < 7 ? 'A4:F' : c.cfgRange; }
+let LOAD_SEQ = 0, LOAD_APPLIED = 0;                  // [1.1] 읽기가 겹칠 때, 먼저 보낸 요청이 늦게 도착해 최신 내용을 덮어쓰지 않도록
 async function loadData() {
-  const m = State.sheet.map, p = new URLSearchParams(), at = {};
+  const m = State.sheet.map, p = new URLSearchParams(), at = {}, seq = ++LOAD_SEQ, sheetId = State.sheet.id;
   const add = (name, range) => { at[name] = p.getAll('ranges').length; p.append('ranges', range); };
   add('roster', a1('STUDENTS', 'A4:F53'));
   KINDS.forEach(k => {
@@ -2537,6 +2544,8 @@ async function loadData() {
   });
   p.set('valueRenderOption', 'UNFORMATTED_VALUE');
   const res = await gfetch(`${SHEETS_API}/${encodeURIComponent(State.sheet.id)}/values:batchGet?${p.toString()}`);
+  if ((seq < LOAD_APPLIED && State.data) || !State.sheet || State.sheet.id !== sheetId) return State.data;      // 더 새로 읽은 내용이 이미 있거나, 그 사이 다른 시트로 바꿈
+  LOAD_APPLIED = seq;
   const val = name => at[name] == null ? null : (((res.valueRanges || [])[at[name]] || {}).values || []);
   const rows = parseRoster(val('roster')), list = rows.filter(r => r.name);
   const d = { rows, list, cfg: {}, chk: {}, raw: {} };
@@ -2551,6 +2560,8 @@ async function loadData() {
     if (k === 'subject') { c.groups = subjectGroups(c.items); attachLessons(c.groups, exp); }
     d.chk[k] = c;
   });
+  d.dup = uniq(list.map(s => s.name).filter((nm, i, a) => a.indexOf(nm) !== i));      // [1.1] 같은 이름이 둘 이상 (시트에서 직접 넣은 경우) → 체크·생성을 막음
+  d.sig = structSig(rows, d.chk); Saver.live = d.sig; Saver.checkedAt = Date.now();
   State.data = d; State.studentCount = list.length;
   return d;
 }
@@ -2559,37 +2570,99 @@ async function refreshAll() {
   Object.assign(State.sheet, info);
   await loadData();
 }
+/* ── [1.1] 낡은 화면 방어 ──
+   체크·메모·특성은 "읽어 둔 좌표(행·열)"에 저장하므로, 그 사이 다른 기기·다른 탭·구글 시트에서 학생이나 항목이 바뀌면
+   다른 학생 칸에 들어갈 수 있다. 그래서 (1) 구조 지문(명단의 행→이름, 체크 시트의 학생 열·항목 행)을 만들어 두고
+   (2) 저장 직전에 시트의 지금 지문과 비교해 다르면 쓰지 않고 새로 읽으며 (3) 탭으로 돌아올 때 새로 읽는다. */
+function structSig(rows, chk) {
+  const o = { r: rows.filter(r => r.name).map(r => r.row + ':' + r.name) };
+  KINDS.forEach(k => { const c = chk[k]; o[k] = c ? [c.names, c.items.map(it => it.row + ':' + it.sig), uniq(c.items.map(it => it.memoRow || 0).filter(Boolean))] : null; });   // 메모 행은 묶음 처리 전후가 같도록 따로 모음
+  return JSON.stringify(o);
+}
+// 화면이 알고 있는 내용 전체의 지문 — 번호 3과 "3", 끝 공백처럼 뜻이 같은 차이는 무시
+const dataSig = d => JSON.stringify([d.rows, KINDS.map(k => d.chk[k] && [d.chk[k].names, d.chk[k].items.map(it => [it.row, it.sig, it.vals, it.memos || 0])]), d.raw], (k, v) => typeof v === 'number' ? String(v) : typeof v === 'string' ? v.trim() : v);
+async function readStruct() {
+  const m = State.sheet.map, p = new URLSearchParams(), have = KINDS.filter(k => m[CHK[k].check]);
+  p.append('ranges', a1('STUDENTS', 'A4:B53')); have.forEach(k => p.append('ranges', qn(CHK[k].check)));
+  p.set('valueRenderOption', 'UNFORMATTED_VALUE');
+  const res = await gfetch(`${SHEETS_API}/${encodeURIComponent(State.sheet.id)}/values:batchGet?${p.toString()}`), vr = res.valueRanges || [];
+  const chk = {}; KINDS.forEach(k => { const i = have.indexOf(k); chk[k] = i < 0 ? null : parseCheck(k, (vr[1 + i] || {}).values || []); });
+  return structSig(parseRoster((vr[0] || {}).values || []), chk);
+}
+function rerenderData() { if (State.view === 'check') renderCheck(); else if (State.view === 'roster') renderRoster(); }
+async function onStaleWrite(count) {
+  toast(`다른 기기나 구글 시트에서 학생명단·항목이 바뀌어, 방금 한 체크·메모 ${count}개는 저장하지 않았습니다. 화면을 새로 읽었으니 확인한 뒤 다시 입력해 주세요.`, 12000);
+  try { await refreshAll(); } catch (e) { return; }
+  rerenderData();
+}
+// 탭으로 돌아왔을 때: 다음 저장 전에 구조를 다시 확인하게 하고, 명단·체크 화면이면 조용히 새로 읽음
+let TAB_BACK = 0;
+async function onTabBack() {
+  Saver.checkedAt = 0;
+  if (!State.sheet || !State.data || (State.view !== 'check' && State.view !== 'roster')) return;
+  if (GEN.running || Saver.q.size || Saver.busy || !$('busy').hidden || Date.now() - TAB_BACK < 15000) return;
+  const a = document.activeElement;                       // 쓰던 글(아직 저장 전)을 지우지 않도록 입력 중이면 건너뜀 — 저장할 때 다시 확인함
+  if (a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type !== 'checkbox' && a.type !== 'button'))) return;
+  TAB_BACK = Date.now();
+  const before = dataSig(State.data), id = State.sheet.id;
+  try { await refreshAll(); if (Saver.q.size || Saver.busy) { await Saver.drain(); await loadData(); } } catch (e) { return; }   // 읽는 동안 누른 체크가 있으면 저장을 끝내고 한 번 더 읽음
+  if (!State.sheet || State.sheet.id !== id || dataSig(State.data) === before) return;
+  rerenderData(); toast('다른 기기나 구글 시트에서 바뀐 내용을 다시 읽었습니다.', 5000);
+}
+// 구조를 바꾸는 작업(학생 추가·삭제·이름 변경·체크 시트 정리) 전에 시트를 다시 읽음. 그 사이 바뀐 것이 있으면 멈추고 새 화면을 보여 줌
+async function syncBefore() {
+  try {
+    await Saver.drain(); busy('시트를 확인하는 중…'); const before = dataSig(State.data); await refreshAll(); busy('');
+    if (dataSig(State.data) === before) return true;
+    rerenderData(); toast('다른 기기나 구글 시트에서 바뀐 내용이 있어 화면을 새로 읽었습니다. 확인한 뒤 다시 눌러 주세요.', 9000); return false;
+  } catch (e) { busy(''); if (e.status !== 401) toast('시트를 읽지 못했습니다 — ' + e.message, 7000); return false; }
+}
 
 /* ── 저장 대기열: 체크·메모·특성은 누르는 즉시 시트에 저장 (0.5초 묶음) ──
    로그인 갱신으로 화면이 넘어가도 잃지 않도록 브라우저에도 잠시 적어 둠 */
 const Saver = {
-  q: new Map(), timer: null, busy: false, failed: false,
+  q: new Map(), sg: new Map(), timer: null, busy: false, failed: false, live: '', checkedAt: 0,
+  // sg: 그 저장을 만들 때 화면이 알고 있던 구조 지문 / live: 시트에서 마지막으로 확인한 지문 (checkedAt 시각)
+  positional(range) { try { return range.indexOf(qn('SETTINGS') + '!') !== 0; } catch (e) { return true; } },      // 설정 칸(사용량 등)은 좌표가 고정이라 확인 대상이 아님
   put(range, value) {
-    this.q.set(range, value); this.persist(); this.paint();
+    this.q.set(range, value); this.sg.set(range, (State.data && State.data.sig) || ''); this.persist(); this.paint();
     clearTimeout(this.timer); this.timer = setTimeout(() => this.flush(), 500);
   },
   persist() {
-    if (this.q.size && State.sheet) LS.set('pending', JSON.stringify({ id: State.sheet.id, items: Array.from(this.q) }));
+    if (this.q.size && State.sheet) LS.set('pending', JSON.stringify({ id: State.sheet.id, items: Array.from(this.q).map(([r, v]) => [r, v, this.sg.get(r) || '']) }));
     else LS.del('pending');
   },
-  restore() {
-    try {
-      const p = JSON.parse(LS.get('pending') || 'null');
-      if (p && State.sheet && p.id === State.sheet.id && p.items && p.items.length) { p.items.forEach(([r, v]) => this.q.set(r, v)); this.paint(); return this.flush(); }
-    } catch (e) {}
+  async restore() {
+    let p = null; try { p = JSON.parse(LS.get('pending') || 'null'); } catch (e) {}
+    if (p && State.sheet && p.id === State.sheet.id && p.items && p.items.length) {
+      p.items.forEach(([r, v, s]) => { this.q.set(r, v); this.sg.set(r, s || ''); });
+      this.checkedAt = 0; this.paint(); return this.flush();              // flush가 지금 시트 구조와 비교해, 달라졌으면 반영하지 않음
+    }
     LS.del('pending');
+  },
+  // 좌표로 쓰는 저장이 있으면 시트의 지금 구조를 확인 (3초 안에 확인했으면 생략 — 호출 한도 보호)
+  async liveSig() {
+    if (Date.now() - this.checkedAt < 3000) return this.live;
+    try { this.live = await readStruct(); } catch (e) { if (e.status === 400 || e.status === 404) this.live = '(시트 구조가 바뀜)'; else throw e; }
+    this.checkedAt = Date.now(); return this.live;
   },
   async flush() {
     clearTimeout(this.timer);
     if (this.busy || !this.q.size) return;
     this.busy = true; this.paint();
-    const batch = Array.from(this.q);
+    let batch = Array.from(this.q), stale = [];
     try {
-      await writeValues(batch.map(([range, v]) => ({ range, values: [[v]] })));
-      batch.forEach(([k, v]) => { if (this.q.get(k) === v) this.q.delete(k); });
+      if (batch.some(([r]) => this.positional(r) && this.sg.get(r))) {
+        const live = await this.liveSig();
+        stale = batch.filter(([r]) => this.positional(r) && this.sg.get(r) && this.sg.get(r) !== live);
+        if (stale.length) { stale.forEach(([r]) => { this.q.delete(r); this.sg.delete(r); }); batch = batch.filter(x => stale.indexOf(x) === -1); }
+      }
+      if (batch.length) await writeValues(batch.map(([range, v]) => ({ range, values: [[v]] })));
+      batch.forEach(([k, v]) => { if (this.q.get(k) === v) { this.q.delete(k); this.sg.delete(k); } });
       this.failed = false;
     } catch (e) { this.failed = true; this.err = e.message; }
     this.busy = false; this.persist(); this.paint();
+    if (stale.length) onStaleWrite(stale.length);
     if (this.q.size && !this.failed) this.timer = setTimeout(() => this.flush(), 300);
   },
   // 구조를 바꾸는 작업(학생 추가·삭제 등) 전에 남은 저장을 모두 끝냄
@@ -2640,22 +2713,46 @@ const LEVEL_COLORS = { '상': '#d5f5e3', '중': '#fef9e7', '하': '#fde8e8' };
 const TYPE_COLORS = { '자율활동': '#eaf4fb', '진로활동': '#e9f7ef', '동아리활동': '#fdf5e6', '봉사활동': '#fdedec' };
 
 // names: 새 학생 순서 / colMap[i]: 새 i번째 학생이 예전 시트의 몇 번째 열이었는지(-1 = 새 학생)
-function planRebuild(kind, names, colMap) {
+function planRebuild(kind, names, colMap, noGuess) {
   const d = State.data, old = d.chk[kind], exp = d.cfg[kind] || [];
   const byKey = new Map(), byPos = new Map();
   if (old) old.items.forEach(it => { byKey.set(it.key, it); if (it.pkey) byPos.set(it.pkey, it); });
   const expKeys = new Set(exp.map(e => e.key)), used = new Set();
-  const items = exp.map(e => {
-    let o = byKey.get(e.key);
-    if (!o && e.pkey) { const c = byPos.get(e.pkey); if (c && !expKeys.has(c.key) && !used.has(c)) o = c; }   // 설명 문구만 고친 항목
-    if (o) used.add(o);
+  // [1.1] 1단계: 문장이 똑같은 항목끼리 잇기
+  const match = exp.map(e => { const o = byKey.get(e.key) || null; if (o) used.add(o); return o; });
+  // 2단계(교과): 설명 문구만 고친 항목 찾기 — 예전에는 "같은 과목·영역·수준의 몇 번째"만 봐서, 기준 하나를 지우고 옆 기준을 고치면
+  //   지운 기준의 체크가 고친 기준으로 옮겨 붙었다. 이제는 ① 같은 성취기준의 다른 수준(상·중·하)이 어느 예전 기준과 이어졌는지를 먼저 보고
+  //   ② 그런 단서가 없으면 문장이 비슷할 때만 잇는다. 그래도 "받아올림 덧셈 → 받아내림 뺄셈"처럼 다른 기준이 비슷하게 보일 수 있으므로
+  //   ③ 이렇게 짐작으로 이은 것은 guessed에 담아, 반영 전에 교사에게 보여 주고 확인받는다(runRebuild). noGuess면 짐작하지 않는다.
+  const free = c => c && !expKeys.has(c.key) && !used.has(c), guessed = [];
+  if (!noGuess) exp.forEach((e, i) => {
+    if (match[i] || !e.pkey) return;
+    const [subject, domain, level, ord] = e.pkey.split('\u0001');
+    const sibOrd = uniq(exp.map((x, j) => { if (j === i || !match[j] || !x.pkey) return ''; const q = x.pkey.split('\u0001'); return q[0] === subject && q[1] === domain && q[3] === ord && match[j].pkey ? match[j].pkey.split('\u0001')[3] : ''; }).filter(Boolean));
+    let c = null;
+    if (sibOrd.length === 1) c = byPos.get([subject, domain, level, sibOrd[0]].join('\u0001'));
+    else if (!sibOrd.length) {       // 같은 과목·영역·수준의 남은 예전 항목 중 가장 비슷한 것 — 충분히 비슷하고(0.5↑) 둘째와 차이가 분명할 때만
+      const cand = (old ? old.items : []).filter(x => free(x) && x.subject === subject && x.domain === domain && x.level === level).map(x => ({ x, s: textSim(e.text, x.text) })).sort((a, b) => b.s - a.s);
+      if (cand.length && cand[0].s >= 0.5 && (cand.length === 1 || cand[0].s - cand[1].s >= 0.1)) c = cand[0].x;
+    }
+    if (free(c)) { match[i] = c; used.add(c); guessed.push({ subject, domain, level, ord, from: c.text, to: e.text }); }
+  });
+  const items = exp.map((e, i) => {
+    const o = match[i];
     const it = Object.assign({}, e);
     it.vals = names.map((_, i) => !!(o && colMap[i] >= 0 && o.vals[colMap[i]]));
     if (kind === 'activity' || (kind === 'subject' && it.level === '하')) it.memos = names.map((_, i) => (o && colMap[i] >= 0 && o.memos && o.memos[colMap[i]]) || '');
     return it;
   });
   const cnt = its => its.reduce((a, it) => a + it.vals.filter(Boolean).length + (it.memos ? it.memos.filter(Boolean).length : 0), 0);
-  return { kind, names, items, lost: (old ? cnt(old.items) : 0) - cnt(items) };
+  return { kind, names, items, guessed, lost: (old ? cnt(old.items) : 0) - cnt(items) };
+}
+// 두 문장이 얼마나 비슷한지(0~1) — 두 글자 조각이 겹치는 비율
+function textSim(a, b) {
+  const g = s => { s = S(s).replace(/\s/g, ''); const m = new Map(); for (let i = 0; i < s.length - 1; i++) { const k = s.slice(i, i + 2); m.set(k, (m.get(k) || 0) + 1); } return m; };
+  const A = g(a), B = g(b); let hit = 0, ta = 0, tb = 0;
+  A.forEach((v, k) => { ta += v; if (B.has(k)) hit += Math.min(v, B.get(k)); }); B.forEach(v => { tb += v; });
+  return ta + tb ? 2 * hit / (ta + tb) : 0;
 }
 function runs(list) {   // [4,5,6,8,9] → [[4,6],[8,9]]
   const out = []; list.forEach(r => { const l = out[out.length - 1]; if (l && l[1] === r - 1) l[1] = r; else out.push([r, r]); }); return out;
@@ -2759,9 +2856,11 @@ function rosterRequest(rows, startRow) {
 const builtKinds = () => KINDS.filter(k => State.data.chk[k]);
 function misaligned() { return builtKinds().filter(k => !State.data.chk[k].aligned); }
 function guardAligned() {
-  const bad = misaligned(); if (!bad.length) return true;
-  showMsg('rosterMsg', `${bad.map(k => CHK[k].label).join('·')} 체크 시트의 학생 열이 명단과 다릅니다. 먼저 [✅ 체크] 화면에서 "이름 기준으로 맞추기"를 눌러 주세요.`, 'err');
-  return false;
+  const bad = misaligned();
+  if (bad.length) { showMsg('rosterMsg', `${bad.map(k => CHK[k].label).join('·')} 체크 시트의 학생 열이 명단과 다릅니다. 먼저 [관찰 체크] 화면에서 "이름 기준으로 맞추기"를 눌러 주세요.`, 'err'); return false; }
+  const stale = builtKinds().filter(k => State.data.chk[k].stale);
+  if (stale.length) { showMsg('rosterMsg', `${stale.map(k => CHK[k].label).join('·')} 항목 설정을 고친 뒤 아직 체크 시트에 반영하지 않았습니다. 먼저 [관찰 체크] 화면에서 "체크 시트에 반영"을 눌러 주세요.`, 'err'); return false; }
+  return true;
 }
 async function structural(label, fn) {
   showMsg('rosterMsg', '');
@@ -2777,6 +2876,7 @@ async function onAddStudents() {
   let last = -1; d.rows.forEach((r, i) => { if (r.name) last = i; });
   if (last + 1 + names.length > MAX_STUDENTS) { showMsg('rosterMsg', `학생은 ${MAX_STUDENTS}명까지 넣을 수 있습니다.`, 'err'); return; }
   if (!guardAligned()) return;
+  if (!(await syncBefore())) return;                    // [1.1] 그 사이 다른 곳에서 바뀌었으면 멈추고 새 화면을 보여 줌
   let num = d.list.reduce((a, s) => Math.max(a, Number(s.num) || 0), 0) || d.list.length;
   const add = names.map(nm => ({ num: ++num, name: nm, t: ['', '', ''], note: '' }));
   const oldN = d.list.length, all = d.list.map(s => s.name).concat(names), colMap = all.map((_, i) => i < oldN ? i : -1);
@@ -2787,6 +2887,7 @@ async function onDeleteStudent(li) {
   const d = State.data, st = d.list[li];
   if (!guardAligned()) return;
   if (!confirm(`"${st.name}" 학생을 명단에서 삭제할까요?\n\n· 이 학생의 체크와 메모가 함께 지워집니다.\n· 이미 생성된 결과 문장은 결과 시트에 그대로 남습니다.`)) return;
+  if (!(await syncBefore())) return;
   const rows = d.rows.filter(r => r !== st).map(r => ({ num: r.num, name: r.name, t: r.t, note: r.note }));
   rows.push({ num: '', name: '', t: ['', '', ''], note: '' });
   const all = d.list.filter(s => s !== st).map(s => s.name), colMap = all.map((_, i) => i < li ? i : i + 1);
@@ -2800,6 +2901,7 @@ async function onRename(st, input) {
   if (!name) return back('이름을 비울 수는 없습니다. 학생을 빼려면 오른쪽 ✕(삭제)를 눌러 주세요.');
   if (d.list.some(s => s !== st && s.name === name)) return back(`"${name}" 학생이 이미 있습니다. 같은 이름은 "A", "B"를 붙여 구분해 주세요.`);
   if (!guardAligned()) { input.value = old; return; }
+  if (!(await syncBefore())) { input.value = old; return; }
   const li = d.list.indexOf(st), m = State.sheet.map;
   const one = (sheetId, row, col, v) => ({ updateCells: { start: { sheetId, rowIndex: row - 1, columnIndex: col - 1 }, rows: [{ values: [cellV(v)] }], fields: 'userEnteredValue' } });
   const ok = await structural('이름을 바꾸는 중…', async () => {
@@ -2838,6 +2940,7 @@ const tabLink = key => `https://docs.google.com/spreadsheets/d/${State.sheet.id}
 function renderRoster() {
   const d = State.data, box = $('rosterList'); box.textContent = '';
   $('rosterCount').textContent = `(${d.list.length}명)`;
+  if (d.dup.length) showMsg('rosterMsg', `같은 이름이 있습니다: ${d.dup.join(', ')} — 결과가 이름으로 저장되어 두 학생의 내용이 섞일 수 있습니다. 이름 칸에서 "김민준A", "김민준B"처럼 고쳐 주세요. (고치기 전에는 체크와 생성을 막아 둡니다)`, 'err');
   if (!d.list.length) { box.append(el('p', { class: 'muted', text: '아직 학생이 없습니다. 아래 칸에 이름을 넣고 [추가]를 눌러 주세요.' })); return; }
   box.append(el('div', { class: 'srow head' }, ['번호', '이름', '📚 교과 개인 특성', '🎯 창체 개인 특성', '💬 행동 개인 특성', ''].map(t => el('div', { text: t }))));
   const ph = ['예) 토론 시 논리정연, 책 좋아함', '예) 학급 도우미, 발표 적극', '예) 친구 잘 챙김, 차분함'], lb = ['📚 교과 개인 특성', '🎯 창체 개인 특성', '💬 행동 개인 특성'], cols = ['C', 'D', 'E'];
@@ -2857,7 +2960,7 @@ function renderRoster() {
 /* ── 체크 화면 ── 두 가지 보기
    · 학생별: 학생 1명을 놓고 항목을 체크 (개인 메모·특성 입력)
    · 항목별: 항목 1개를 놓고 여러 학생을 한 번에 체크 */
-const editable = k => { const c = State.data.chk[k]; return !!(c && c.aligned); };
+const editable = k => { const c = State.data.chk[k]; return !!(c && c.aligned && !State.data.dup.length); };
 const countFor = (k, si) => editable(k) ? State.data.chk[k].items.filter(it => it.vals[si]).length : 0;
 const cellRef = (k, row, si) => a1(CHK[k].check, colLetter(CHK[k].firstCol + si) + row);
 const stuLabel = st => (S(st.num) !== '' ? st.num + '. ' : '') + st.name;
@@ -2892,10 +2995,16 @@ function gotoStudent(i) { Cur.stu = i; renderCheck(); window.scrollTo(0, 0); }
 function setMode(m) { Cur.mode = m; Cur.open = ''; renderCheck(); }
 
 async function runRebuild(kind, byName, okMsg) {
+  if (!(await syncBefore())) return;                    // [1.1] 낡은 화면의 체크로 시트를 다시 만들지 않도록, 먼저 지금 시트를 읽음
   const d = State.data, names = d.list.map(s => s.name), old = d.chk[kind];
   let colMap = names.map((_, i) => i);
   if (byName && old) { const used = new Set(); colMap = names.map(nm => { const j = old.names.findIndex((x, q) => x === nm && !used.has(q)); if (j >= 0) used.add(j); return j; }); }
-  const plan = planRebuild(kind, names, colMap);
+  let plan = planRebuild(kind, names, colMap);
+  if (plan.guessed.length) {                             // [1.1] 문구가 바뀐 기준: 어느 예전 기준의 체크를 이어받는지 보여 주고 확인받음
+    const seen = new Set(), lines = [], short = t => (t.length > 46 ? t.slice(0, 45) + '…' : t);
+    plan.guessed.forEach(g => { const k = [g.subject, g.domain, g.ord].join('|'); if (seen.has(k)) return; seen.add(k); lines.push(`${lines.length + 1}) [${g.subject}${g.domain ? ' · ' + g.domain : ''}] ${g.level}\n   예전: ${short(g.from)}\n   지금: ${short(g.to)}`); });
+    if (!confirm(`설명 문구가 바뀐 성취기준 ${lines.length}개는 예전 기준의 체크를 그대로 이어받습니다.\n\n${lines.slice(0, 5).join('\n')}${lines.length > 5 ? `\n… 외 ${lines.length - 5}개` : ''}\n\n같은 기준의 문구를 고친 것이 맞으면 [확인]을 누르세요.\n다른 기준으로 바꿔 쓴 것이면 [취소] — 그 기준은 체크 없이 새로 시작합니다.`)) plan = planRebuild(kind, names, colMap, true);
+  }
   if (plan.lost > 0 && !confirm(`체크·메모 ${plan.lost}개는 대응하는 ${byName ? '학생이나 ' : ''}항목이 없어 지워집니다.\n(나머지는 그대로 옮겨집니다) 계속할까요?`)) return;
   try { await Saver.drain(); busy('체크 시트를 정리하는 중…'); await rebuild([plan]); busy(''); toast(okMsg); renderCheck(); }
   catch (e) { busy(''); if (e.status !== 401) toast('실패 — ' + e.message, 7000); }
@@ -2908,6 +3017,10 @@ function renderArea() {
     if (!cfg || !cfg.length) body.append(notice(`${K.label} 항목이 아직 없습니다. 먼저 [📋 항목] 화면에서 ${k === 'subject' ? '과목과 성취기준' : k === 'activity' ? '활동' : '문구'}을 입력해 주세요.`, '📋 항목 설정으로', () => { CF.kind = k; CF.rows = null; show('config'); }));
     else body.append(notice(`${K.label} 체크 시트가 아직 없습니다. ${cfgName}의 ${k === 'subject' ? '성취기준 ' + cfg.length / 3 : '항목 ' + cfg.length}개와 학생 ${d.list.length}명으로 만듭니다.`,
       '체크 시트 만들기', () => runRebuild(k, false, '체크 시트를 만들었습니다.')));
+    return;
+  }
+  if (d.dup.length) {
+    body.append(notice(`학생명단에 같은 이름이 있습니다: ${d.dup.join(', ')}. 결과가 이름으로 저장되어 두 학생의 내용이 한 문장으로 섞일 수 있어 체크와 생성을 막았습니다. 학생명단에서 "김민준A", "김민준B"처럼 구분해 주세요.`, '학생명단으로 가기', () => show('roster')));
     return;
   }
   if (!c.aligned) {
@@ -3177,9 +3290,9 @@ function _detectStyleIssues(text) {
     issues.push('서술형·경어체 종결');
   }
   // 2) 과거형 (후처리 후에도 남은 것)
-  if (/(았|었|였)(음|다|습니다|으며|을|고|지만)/.test(text)) issues.push('과거형');
-  // 3) 평가 등급·수준 언급
-  if (/성취\s*수준|도달도|(상|중|하)\s*(수준|등급)|수준\s*(상|중|하)/.test(text)) issues.push('성취수준 언급');
+  if (/(았|었|였)(음|다|습니다|으며|을|고|지만)/.test(text) || (text.match(/[가-힣]음(?=\s*[.!?]|\s*$)/g) || []).some(w => { const h = _hg(w[0]); return h && h.jong === 20 && '있겠'.indexOf(w[0]) === -1; })) issues.push('과거형');
+  // 3) 평가 등급·수준 언급 — "또래 이상 수준", "수업 중 수준 높은 질문"처럼 등급이 아닌 말은 제외
+  if (/성취\s*수준|도달도|(^|[^가-힣])(상|중|하)\s*(수준|등급)(에|의|을|를|으로|로|임|이|\s*정도|\s*[.,]|\s*$)|수준\s*(상|중|하)(?![가-힣])/.test(text)) issues.push('성취수준 언급');
   // 4) 학생 주어 노출
   if (/(이 학생은|학생은|본 학생은)/.test(text)) issues.push('학생 주어');
   return issues;
@@ -3189,18 +3302,17 @@ function _stripLevelMentions(text) {
   var levelPatterns = [
     // "성취수준 하에 머물렀다/머무름", "성취수준 상을 확인했다/보임" 등 문장 단위 변형 제거
     [/[,\s]*성취\s*수준\s*(상|중|하)(에|을|를|의|으로|로)?\s*(머물렀|머무르|머묾|해당|도달|확인|보이|보임|나타|기록|판단|평가)[가-힣]*[.,]?\s*/g, ' '],
-    [/[,\s]*(상|중|하)\s*수준(에|을|를|의|으로|로)?\s*(머물렀|머무르|머묾|해당|도달|확인|보이|보임|나타|기록|판단|평가)[가-힣]*[.,]?\s*/g, ' '],
+    [/(^|[^가-힣])[,\s]*(상|중|하)\s*수준(에|을|를|의|으로|로)?\s*(머물렀|머무르|머묾|해당|도달|확인|보이|보임|나타|기록|판단|평가)[가-힣]*[.,]?\s*/g, '$1 '],
     [/성취\s*수준\s*(상|중|하)에?\s*해당하는\s*/g, ''],
     [/성취\s*수준\s*(상|중|하)\s*정도의\s*/g, ''],
-    [/성취\s*수준\s*(상|중|하)의?\s*/g, ''],
-    [/성취\s*수준\s*(상|중|하)\s*/g, ''],
-    [/(상|중|하)\s*수준에?\s*해당하는\s*/g, ''],
-    [/(상|중|하)\s*수준\s*정도의\s*/g, ''],
-    [/(상|중|하)\s*수준의\s*/g, ''],
-    [/도달도\s*(상|중|하)의?\s*/g, ''],
-    [/성취\s*수준\s*/g, ''],
-    [/도달도\s*/g, ''],
-    [/(상|중|하)\s*등급\s*/g, '']
+    [/성취\s*수준\s*(상|중|하)의\s*/g, ''],
+    [/성취\s*수준\s*(상|중|하)(?=[\s.,]|$)\s*/g, ''],
+    [/(^|[^가-힣])(상|중|하)\s*수준에?\s*해당하는\s*/g, '$1'],
+    [/(^|[^가-힣])(상|중|하)\s*수준\s*정도의\s*/g, '$1'],
+    [/(^|[^가-힣])(상|중|하)\s*수준의\s*/g, '$1'],
+    [/도달도\s*(상|중|하)의?(?=[\s.,]|$)\s*/g, ''],
+    [/(^|[^가-힣])(상|중|하)\s*등급(?=[\s.,]|의|을|이|에|$)\s*/g, '$1']
+    // [1.1] 등급 글자 없이 "성취 수준"·"도달도"만 있는 말은 지우면 문장이 깨지므로 그대로 두고 '성취수준 언급' 표시로 남김
   ];
   for (var p=0; p<levelPatterns.length; p++) {
     t = t.replace(levelPatterns[p][0], levelPatterns[p][1]);
@@ -3209,6 +3321,73 @@ function _stripLevelMentions(text) {
   t = t.replace(/\s{2,}/g, ' ').replace(/\s+\./g, '.').replace(/\.\s*,/g, ',');
 
   return t.trim();
+}
+// [1.1] 한글 음절 분해·조합 (cho 초성, jung 중성, jong 종성 번호) — 명사형 변환과 과거형 검사에 사용
+const _hg = ch => { const c = (ch || '').charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? { cho: Math.floor(c / 588), jung: Math.floor(c % 588 / 28), jong: c % 28 } : null; };
+const _mk = (cho, jung, jong) => String.fromCharCode(0xAC00 + cho * 588 + jung * 28 + jong);
+// 줄어든 과거형 음절(했·갔·봤·줬 …) + '음' → 현재 명사형. 규칙이 분명한 것만 (랐·렀·폈·놨 등 애매한 것은 null)
+function _pastSyl(y, prev) {
+  const h = _hg(y); if (!h || h.jong !== 20 || y === '있' || y === '겠') return null;
+  const m = jung => ({ s: _mk(h.cho, jung, 16) });
+  if (y === '했') return { s: '함' };
+  if (y === '였') return prev === '하' ? { s: '함', eat: 1 } : { s: '임' };            // 하였음→함, 보였음→보임, 기울였음→기울임
+  if (y === '됐') return { s: '됨' };
+  if (h.jung === 1 || h.jung === 5) return m(h.jung);                                  // 냈→냄, 보냈→보냄, 셌→셈
+  if (h.jung === 14) return m(13);                                                     // 웠→움, 줬→줌, 맞췄→맞춤, 나눴→나눔
+  if (h.jung === 9) { if (y === '왔') return prev === '도' || prev === '고' ? { s: prev + '움', eat: 1 } : { s: '옴' }; return y === '봤' ? { s: '봄' } : null; }   // 도왔음→도움, 돌아왔음→돌아옴
+  if (h.jung === 6) return [12, 14, 0, 18, 15, 2, 3, 6, 5, 16, 1, 7].indexOf(h.cho) !== -1 ? m(20) : null;   // 졌→짐, 쳤→침, 겼→김, 혔→힘, 켰→킴, 녔→님, 뎠→딤, 몄→밈, 렸→림, 텼→팀, 꼈→낌, 볐→빔
+  if (h.jung === 0) return [0, 2, 16, 9, 12, 14, 4, 17].indexOf(h.cho) !== -1 ? m(0) : null;                    // 갔→감, 났→남, 탔→탐, 샀→삼, 잤→잠, 찼→참, 땄→땀, 팠→팜
+  if (h.jung === 4) { if (h.cho === 9 || h.cho === 2) return m(4); if ([10, 15, 1, 4].indexOf(h.cho) !== -1) return m(18); }   // 섰→섬, 건넜→건넘 / 썼→씀, 컸→큼, 껐→끔, 떴→뜸
+  return null;
+}
+// 문장의 마지막 낱말을 명사형 현재형으로 (확실한 경우만)
+function _nounEnd(w) {
+  const IRR = { '듣': '들', '싣': '실', '짓': '지', '잇': '이', '낫': '나', '긋': '그', '붓': '부', '젓': '저' };   // ㄷ·ㅅ 불규칙: 듣습니다→들음, 짓습니다→지음
+  for (let pass = 0; pass < 3; pass++) {
+    const before = w, n = w.length;
+    if (/보여집니다$/.test(w)) w = w.slice(0, -5) + '보임';
+    else if (/기대(합니다|된다)$/.test(w)) w = w.replace(/기대(합니다|된다)$/, '기대됨');
+    else if (/합니다$/.test(w)) w = w.slice(0, -3) + '함';
+    else if (/됩니다$/.test(w)) w = w.slice(0, -3) + '됨';
+    else if (/입니다$/.test(w)) w = w.slice(0, -3) + '임';
+    else if (/습니다$/.test(w) && n >= 4) {
+      const x = w[n - 4], h = _hg(x);
+      if (x === '닫' && w[n - 5] === '깨') w = w.slice(0, -4) + '달음';                 // 깨닫습니다→깨달음
+      else if (IRR[x]) w = w.slice(0, -4) + IRR[x] + '음';
+      else if (h && h.jong !== 17 && x !== '걷' && x !== '묻') w = w.slice(0, -3) + '음';   // ㅂ받침(돕습니다·어렵습니다)·걷·묻은 규칙/불규칙이 갈려 그대로 둠
+    }
+    else if (/(하였|했)다$/.test(w)) w = w.replace(/(하였|했)다$/, '함');
+    else if (/(되었|됐)다$/.test(w)) w = w.replace(/(되었|됐)다$/, '됨');
+    else if (/있었다$/.test(w)) w = w.slice(0, -3) + '있음';
+    else if (/없었다$/.test(w)) w = w.slice(0, -3) + '없음';
+    else if (/이었다$/.test(w)) w = w.slice(0, -3) + '임';
+    else if (/였다$/.test(w)) w = w.slice(0, -2) + '임';
+    else if (/하였음$/.test(w)) w = w.slice(0, -3) + '함';
+    else if (/음$/.test(w) && n >= 2) {
+      const y = w[n - 2];
+      if ((y === '았' || y === '었') && n >= 3) {                                       // 풀어 쓴 과거형: 어간 + 았/었 + 음
+        const x = w[n - 3], hx = _hg(x);
+        if (hx && hx.jong === 0) {                                                      // 받침 없는 어간: 나누었음→나눔, 보았음→봄
+          if (x === '이') w = w.slice(0, -3) + '임';
+          else if (x === '되') w = w.slice(0, -3) + '됨';
+          else if ('지나부그저'.indexOf(x) === -1) w = w.slice(0, -3) + _mk(hx.cho, hx.jung, 16);   // 지었음(짓다)·나았음(낫다) 등 ㅅ불규칙일 수 있는 것은 그대로
+        } else if (hx && hx.jong !== 8) w = w.slice(0, -2) + '음';                      // 받침 있는 어간: 잡았음→잡음, 읽었음→읽음, 있었음→있음. ㄹ받침(만들었음·풀었음·들었음)은 만듦/풂/들음이 갈려 그대로
+      } else { const r = _pastSyl(y, w[n - 3] || ''); if (r) w = w.slice(0, -2 - (r.eat || 0)) + r.s; }
+    }
+    if (w === before) break;
+  }
+  return w;
+}
+// [1.1] 생기부 문장이 아닌 답(거절·영어·지시문 되풀이·경고문)을 가려냄 — 걸리면 "완료"로 저장하지 않고 다시 받거나 실패로 남김
+function badAnswer(text) {
+  const t = S(text).trim(); if (!t) return '빈 답';
+  const han = (t.match(/[가-힣]/g) || []).length, latin = (t.match(/[A-Za-z]/g) || []).length;
+  if (han < 8) return '너무 짧거나 한글이 아닌 답';
+  if (latin >= 12 && latin > han) return '한글이 아닌 답';                    // 영어 수업 기록처럼 영어 표현이 조금 섞인 글은 정상
+  if (/^죄송|죄송합니다|죄송하지만|드리겠(습니다|음)|알려\s*주시면|제공된 정보|제공해\s*주시|요청하신|도와드릴|작성해 드리|AI\s*(언어\s*)?모델/.test(t)) return 'AI의 말이 섞인 답';
+  if (/⚠|재생성하세요/.test(t)) return '경고 문구가 섞인 답';
+  if (/\[(성취기준|작성|서술|선택|원문|참고|문체|분량|최우선|도달|교정|학생|개인)[^\]]{0,30}\]/.test(t) || /(^|\s)1[.)]\s+\[/.test(t)) return '지시문·머리말이 섞인 답';
+  return '';
 }
 function _cleanOutput(text) {
   if (!text) return '';
@@ -3241,62 +3420,24 @@ function _cleanOutput(text) {
     }
   }
 
+  // 2-1. [1.1] 첫 줄이 "다음은 요청하신 …입니다." 같은 머리말이면 그 줄을 통째로 지움
+  t = t.replace(/^(다음은|아래는|요청하신|작성한|수정한|교정한)[^\n]{0,60}(입니다|습니다|드립니다)[.:：]?[ \t]*\n+/, '');
+
   // 3. 마크다운 기호 제거 (**, ##, > 등)
   t = t.replace(/\*\*/g, '').replace(/^#+\s*/gm, '').replace(/^>\s*/gm, '');
   // 3-1. 줄바꿈으로 나뉜 문단은 한 문단으로 (생기부는 한 문단, NEIS도 줄바꿈을 받지 않음)
   t = t.replace(/\s*\n+\s*/g, ' ').replace(/ {2,}/g, ' ').trim();
 
-  // 4. 경어체·서술형 종결어미 → 명사형(~함/~음) 변환
-  //    NEIS 생기부는 명사형 종결이 원칙. AI가 정성평가에서 "~합니다"로
-  //    끝맺는 경우가 잦아 후처리로 교정.
-  var endingMap = [
-    // 기대 계열
-    [/될 것으로 기대됩니다/g, '될 것으로 기대됨'],
-    [/것으로 기대됩니다/g, '것으로 기대됨'],
-    [/기대됩니다/g, '기대됨'],
-    [/기대합니다/g, '기대됨'],
-    [/기대된다/g, '기대됨'],
-    // 보입니다/됩니다/입니다 계열
-    [/보여집니다/g, '보임'],
-    [/보입니다/g, '보임'],
-    [/됩니다/g, '됨'],
-    [/입니다/g, '임'],
-    [/습니다/g, '음'],
-    [/합니다/g, '함'],   // 웹앱 추가: '~합니다'가 남으면 명사형으로 (v9는 분량 조정 단계에서 다시 써서 가려졌음)
-    [/하였습니다/g, '하였음'],
-    [/하고 있습니다/g, '하고 있음'],
-    [/있습니다/g, '있음'],
-    // 평가 동사 계열
-    [/예상됩니다/g, '예상됨'],
-    [/판단됩니다/g, '판단됨'],
-    [/요구됩니다/g, '요구됨'],
-    [/필요합니다/g, '필요함'],
-    [/돋보입니다/g, '돋보임'],
-    [/우수합니다/g, '우수함'],
-    [/뛰어납니다/g, '뛰어남'],
-    [/탁월합니다/g, '탁월함'],
-    // ── 과거형 명사형 → 현재형 명사형 (생기부는 관찰 시점 현재형) ──
-    //    구체형 먼저, 일반형 나중 (순서 중요)
-    [/하였음/g, '함'], [/했음/g, '함'],
-    [/되었음/g, '됨'], [/됐음/g, '됨'],
-    [/이었음/g, '임'],
-    [/있었음/g, '있음'], [/없었음/g, '없음'],
-    [/보였음/g, '보임'], [/보여줬음/g, '보여줌'], [/보여주었음/g, '보여줌'],
-    [/드러났음/g, '드러남'], [/나타났음/g, '나타남'], [/나타냈음/g, '나타냄'],
-    [/이끌어냈음/g, '이끌어냄'], [/냈음/g, '냄'],
-    [/주었음/g, '줌'], [/줬음/g, '줌'], [/받았음/g, '받음'],
-    [/갔음/g, '감'], [/왔음/g, '옴'], [/섰음/g, '섬'],
-    [/였음/g, '임'],
-    // 일반형: '~았음/~었음' → '~음' (예: 잡았음→잡음, 읽었음→읽음)
-    [/([가-힣])(았|었)음/g, '$1음'],
-    // 과거형 서술어(다 종결)도 명사형으로
-    [/하였다/g, '함'], [/했다/g, '함'], [/되었다/g, '됨'], [/됐다/g, '됨'],
-    [/보였다/g, '보임'], [/이었다/g, '임'], [/있었다/g, '있음'], [/없었다/g, '없음'],
-    [/였다/g, '임']
-  ];
-  for (var k=0; k<endingMap.length; k++) {
-    t = t.replace(endingMap[k][0], endingMap[k][1]);
-  }
+  // 4. 경어체·서술형·과거형 종결 → 명사형 현재형(~함/~음)
+  //    [1.1] 예전에는 글 전체에서 글자만 바꿔 "풀었음→풀음", "도왔음→도옴", "했다가→함가"처럼 없는 말을 만들었음.
+  //    이제는 문장의 마지막 낱말만, 확실한 경우에만 바꾼다. 애매한 것(ㄹ받침·불규칙)은 그대로 두어 문체 검사 → AI 교정으로 넘긴다.
+  t = t.replace(/[가-힣]+(?=\s*[.!?]|\s*$)/g, w => _nounEnd(w));
+
+  // 4-1. 똑같은 문장이 되풀이되면 한 번만 남김 / 명사형으로 끝났는데 마침표가 없으면 붙임
+  { const parts = t.split(/([.!?]+)\s+/), seen = new Set(), keep = [];
+    for (let i = 0; i < parts.length; i += 2) { const s = parts[i] + (parts[i + 1] || ''), k = parts[i].replace(/[.!?]+$/, '').replace(/\s/g, ''); if (k.length > 8 && seen.has(k)) continue; seen.add(k); if (s) keep.push(s); }
+    t = keep.join(' '); }
+  { const h = _hg(t.slice(-1)); if (h && h.jong === 16) t += '.'; }
 
   // 5. 3개 이상 연속 줄바꿈 → 2개로 정리 (정성평가 분리는 유지)
   t = t.replace(/\n{3,}/g, '\n\n');
@@ -3428,10 +3569,11 @@ function countUsage() {                          // ⚙️설정 C21(날짜)·C2
 async function geminiOnce(prompt, tempOverride, options = {}) {
   const apiKey = options.apiKey ?? (LS.get('geminiKey') || ''), model = options.model || _getGeminiModel();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const ctl = new AbortController(), timer = options.signal ? 0 : setTimeout(() => ctl.abort(), 120000);   // [1.1] 응답이 멈추면 2분 뒤 끊고 재시도 대상으로
   try {
     let code = 0, body = {}, raw = '';
     for (let level = 0; level <= 2; level++) {
-      const res = await fetch(url, { method: 'POST', signal: options.signal, headers: { 'Content-Type': 'application/json' },
+      const res = await fetch(url, { method: 'POST', signal: options.signal || ctl.signal, headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: buildGenerationConfig(model, level, typeof tempOverride === 'number' ? tempOverride : 0.8, 8192) }) });
       code = res.status; body = await res.json().catch(() => ({}));
       raw = (body.error && body.error.message) || '';
@@ -3447,15 +3589,17 @@ async function geminiOnce(prompt, tempOverride, options = {}) {
       const br = body.promptFeedback && body.promptFeedback.blockReason ? body.promptFeedback.blockReason : '';
       return { success: false, error: 'AI가 응답을 생성하지 못함' + (br ? ` (사유: ${br})` : '') + ' — 입력 내용을 확인 후 다시 시도해주세요.' };
     }
-    const cand = body.candidates[0];
-    if (cand.finishReason === 'SAFETY') return { success: false, error: 'AI 안전 정책으로 응답이 차단됨 — 입력 문구를 조금 바꿔서 다시 시도해주세요.' };
-    if (!cand.content || !cand.content.parts || cand.content.parts.length === 0 || !cand.content.parts[0].text)
-      return { success: false, error: `AI가 빈 응답을 반환함 (종료 사유: ${cand.finishReason || '알 수 없음'}) — 다시 시도해주세요.` };
+    const cand = body.candidates[0], why = cand.finishReason || '';
+    if (why === 'SAFETY') return { success: false, error: 'AI 안전 정책으로 응답이 차단됨 — 입력 문구를 조금 바꿔서 다시 시도해주세요.' };
+    const text = ((cand.content && cand.content.parts) || []).filter(p => !p.thought).map(p => p.text || '').join('').trim();   // [1.1] 여러 조각으로 온 답은 모두 이어 붙임
+    if (!text) return { success: false, error: `AI가 빈 응답을 반환함 (종료 사유: ${why || '알 수 없음'}) — 다시 시도해주세요.` };
     if (!options.noUsageWrite) countUsage();
-    let text = cand.content.parts[0].text.trim();
-    if (cand.finishReason === 'MAX_TOKENS') text += '\n(⚠️ 응답이 최대 길이에서 잘렸을 수 있음 — 필요 시 재생성하세요)';
+    // [1.1] 중간에 잘리거나 끝까지 쓰지 못한 답은 결과로 쓰지 않음 (예전에는 잘림 경고문이 생기부 문장에 섞여 저장됐음)
+    if (why === 'MAX_TOKENS') return { success: false, error: 'AI 응답이 중간에 잘림 — 다시 생성해 주세요.', cut: true };
+    if (why && why !== 'STOP') return { success: false, error: `AI가 답을 끝까지 쓰지 못함 (종료 사유: ${why}) — 다시 생성해 주세요.`, cut: true };
     return { success: true, text };
-  } catch (e) { return { success: false, error: '네트워크 오류 — 인터넷 연결을 확인해 주세요.', over: true }; }
+  } catch (e) { return { success: false, error: e && e.name === 'AbortError' && !options.signal ? 'AI 응답이 2분 넘게 없어 중단함 — 다시 시도해 주세요.' : '네트워크 오류 — 인터넷 연결을 확인해 주세요.', over: true }; }
+  finally { clearTimeout(timer); }
 }
 // 한도(429)·혼잡(503)이면 기다렸다 재시도 — 대기 시간은 v9와 동일
 async function geminiRetry(prompt, maxRetries, tempOverride) {
@@ -3491,14 +3635,21 @@ const evidenceNote = ev => ev ? '[참고: 작성 근거 — 고칠 글이 아니
 async function generateWithLengthControl(prompt, minByte, maxByte, targetChars, guard, runtime = {}) {
   const retry = runtime.retry || geminiRetry;
   const report = runtime.report || (msg => { GEN.msg2 = msg; paintRun(); });
-  const first = await retry(prompt);
+  let first = await retry(prompt);
+  if (!first.success && first.cut) { report('답이 잘려 다시 받는 중'); first = await retry(prompt); }
   if (!first.success) return first;
-  let cleaned = _cleanOutput(first.text);
+  let cleaned = _cleanOutput(first.text), bad = badAnswer(cleaned);
+  if (bad) {                                             // [1.1] 생기부 문장이 아닌 답 → 한 번 더 받고, 그래도 같으면 실패로 남김
+    report('답을 다시 받는 중 (' + bad + ')');
+    first = await retry(prompt); if (!first.success) return first;
+    cleaned = _cleanOutput(first.text); bad = badAnswer(cleaned);
+    if (bad) return { success: false, error: `AI가 생기부 문장이 아닌 답을 냄 (${bad}) — 다시 생성해 주세요.` };
+  }
   const issues = _detectStyleIssues(cleaned);
   if (issues.length > 0) {
     report('문체 교정 중 (' + issues.join(', ') + ')');
     const fixed = await requestStyleFix(cleaned, issues, retry, runtime.evidence || '');
-    if (fixed) cleaned = fixed;
+    if (fixed && !badAnswer(fixed) && fixed.length >= cleaned.length * 0.5 && fixed.length <= cleaned.length * 1.6 + 20) cleaned = fixed;   // [1.1] 교정 답도 검증 (거절문·엉뚱한 길이면 원래 글 유지)
     if (_detectStyleIssues(cleaned).indexOf('성취수준 언급') !== -1) cleaned = _stripLevelMentions(cleaned);
   }
   // [웹앱 추가] 체크한 수준이 모두 하(또는 중 이하)인데 높게 읽히는 표현이 있으면 1회 교정, 남으면 결과에 표시
@@ -3506,7 +3657,7 @@ async function generateWithLengthControl(prompt, minByte, maxByte, targetChars, 
   if (levelWords.length) {
     report('수준에 맞게 다듬는 중 (' + levelWords.join(', ') + ')');
     const fixed = await requestLevelFix(cleaned, levelWords, guard, retry, runtime.evidence || '');
-    if (fixed && !_detectStyleIssues(fixed).length && findLevelWords(fixed, guard).length < levelWords.length) cleaned = fixed;
+    if (fixed && !badAnswer(fixed) && !_detectStyleIssues(fixed).length && findLevelWords(fixed, guard).length < levelWords.length) cleaned = fixed;
     levelWords = findLevelWords(cleaned, guard);
   }
   const done = (text, adjusted) => ({ success: true, text, adjusted, levelWords: findLevelWords(text, guard) });
@@ -3520,7 +3671,7 @@ async function generateWithLengthControl(prompt, minByte, maxByte, targetChars, 
 ${evidenceNote(runtime.evidence)}[원문]\n${cleaned}`, 5, 0.2);
   if (second.success) {
     const next = _cleanOutput(second.text), bytes = _getByteSize(next);
-    if (next && bytes < size && next.length <= maxChars && bytes <= maxByte && !_detectStyleIssues(next).length && findLevelWords(next, guard).length <= levelWords.length) return done(next, true);
+    if (next && !badAnswer(next) && bytes < size && next.length <= maxChars && bytes <= maxByte && !_detectStyleIssues(next).length && findLevelWords(next, guard).length <= levelWords.length) return done(next, true);
   }
   return done(cleaned, false);
 }
@@ -3680,7 +3831,7 @@ const RES = { subject: { text: 3, byte: 4, status: 5 }, activity: { text: 4, byt
 function parseResults(kind, values) {
   const R = RES[kind];
   return (values || []).slice(3).map((r, i) => { r = r || []; return { row: 4 + i, name: S(r[0]).trim(), group: kind === 'behavior' ? '' : S(r[1]).trim(),
-    text: S(r[R.text - 1]).trim(), byte: r[R.byte - 1], status: S(r[R.status - 1]).trim(), info: kind === 'activity' ? S(r[2]) : kind === 'behavior' ? S(r[1]) : '' }; });
+    text: S(r[R.text - 1]).trim(), byte: r[R.byte - 1], status: S(r[R.status - 1]).trim(), info: kind === 'activity' ? S(r[2]) : kind === 'behavior' ? S(r[1]) : S(r[7]) }; });   // 교과는 H열(웹앱 1.1부터 기록, 예전 행은 빈칸)
 }
 const resKey = (kind, r) => kind === 'behavior' ? r.name : r.name + '||' + r.group;
 async function loadResults() {
@@ -3710,7 +3861,7 @@ function resultRow(job, out) {
   if (kind === 'subject') {
     const now = new Date(), when = ok ? C((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000 + 25569) : C('');
     if (ok) when.userEnteredFormat.numberFormat = { type: 'DATE_TIME', pattern: 'MM/dd HH:mm' };
-    return [C(job.name, { bold: true, bg: '#e9f7ef' }), C(job.group, { bg: '#f0fff4' }), C(text, ok ? { wrap: true, valign: 'TOP' } : null), byteC, statC, when, box];
+    return [C(job.name, { bold: true, bg: '#e9f7ef' }), C(job.group, { bg: '#f0fff4' }), C(text, ok ? { wrap: true, valign: 'TOP' } : null), byteC, statC, when, box, C(ok ? jobInfo(job) : '', { wrap: true, valign: 'TOP', size: 9, fg: '#777777' })];
   }
   if (kind === 'activity') {
     const areaColor = { '자율활동': '#e8f4fd', '동아리활동': '#fdf2e9', '진로활동': '#eafaf1' }[job.group] || '#ffffff';
@@ -3738,10 +3889,12 @@ async function runGeneration(scope) {
   paintRun();
   try {
     await Saver.drain(); await refreshAll();
-    if (!editable(kind)) throw new Error(`${K.label} 체크 시트를 먼저 준비해 주세요. ([✅ 체크] 화면)`);
+    if (State.data.dup.length) throw new Error(`학생명단에 같은 이름이 있습니다(${State.data.dup.join(', ')}). 두 학생의 내용이 섞이지 않도록 학생명단에서 "A", "B"를 붙여 구분한 뒤 생성해 주세요.`);
+    if (!editable(kind)) throw new Error(`${K.label} 체크 시트를 먼저 준비해 주세요. ([관찰 체크] 화면)`);
     const m = State.sheet.map;
     if (!m[K.result]) { await sendBatch(resultRequests(kind, newSheetId())); Object.assign(State.sheet, await inspectSheet(State.sheet.id)); }
     await loadResults();
+    await ensureInfoCol(kind);
     const resId = State.sheet.map[K.result].sheetId;
     if (kind === 'activity' && State.resHead.activity !== '영역')          // 아주 예전(영역 구분 없던) 결과 시트면 머리글만 새 구조로
       await writeValues([{ range: a1(K.result, 'A3:G3'), values: [RESULT_STYLE.activity.heads] }]);
@@ -3752,7 +3905,7 @@ async function runGeneration(scope) {
     const del = State.results[kind].filter(r => (!scope.names || scope.names.indexOf(r.name) !== -1) && (kind !== 'subject' || !scope.subject || r.group === scope.subject) && r.status !== DONE).map(r => r.row);
     if (del.length) await sendBatch(runs(del).reverse().map(([a, b]) => ({ deleteDimension: { range: { sheetId: resId, dimension: 'ROWS', startIndex: a - 1, endIndex: b } } })));
     GEN.total = todo.length; GEN.skipped = jobs.length - todo.length; GEN.volunteer = skippedVolunteer;
-    const interval = _getCallInterval();
+    const interval = _getCallInterval(); let fails = 0, rateFails = 0, halt = '';
     for (let i = 0; i < todo.length && !GEN.stop; i++) {
       if (Auth.exp - Date.now() < 3 * 60000) { GEN.msg = '로그인을 갱신하고 이어서 생성합니다…'; paintRun(); await Saver.drain(); Auth.begin(true); return; }
       const job = todo[i]; GEN.pos = i + 1; GEN.msg = `${job.name}${job.group ? ' · ' + job.group : ''} 생성 중…`; GEN.msg2 = ''; paintRun();
@@ -3762,10 +3915,12 @@ async function runGeneration(scope) {
       await sendBatch([{ appendCells: { sheetId: resId, rows: [{ values: resultRow(job, out) }], fields: 'userEnteredValue,userEnteredFormat,dataValidation' } }]);
       GEN.log.unshift({ name: job.name, group: job.group, ok: out.success, text: out.success ? out.text : out.error, byte: out.success ? _getByteSize(out.text) : 0, adjusted: out.adjusted, levelWords: out.levelWords || [] });
       GEN.msg2 = ''; paintRun();
+      fails = out.success ? 0 : fails + 1; rateFails = out.success ? 0 : out.rate ? rateFails + 1 : 0;
+      if ((fails >= 3 || rateFails >= 2) && i < todo.length - 1) { halt = out.error; break; }   // [1.1] 같은 이유로 계속 실패하면 멈춤 — 완료분은 저장돼 있고, 다시 시작하면 남은 것부터 이어감
       if (i < todo.length - 1 && !GEN.stop) await GEN.wait(interval);
     }
     const ok = GEN.log.filter(x => x.ok).length, bad = GEN.log.length - ok;
-    GEN.msg = (GEN.stop ? '중지했습니다. ' : '생성을 마쳤습니다. ') + `새로 생성 ${ok}건` + (bad ? ` · 오류 ${bad}건` : '') + (GEN.skipped ? ` · 이미 완료(건너뜀) ${GEN.skipped}건` : '')
+    GEN.msg = (halt ? `⚠ 연속으로 실패해 멈췄습니다 — ${halt} 원인을 해결한 뒤 [생성 시작]을 누르면 남은 항목부터 이어집니다. ` : GEN.stop ? '중지했습니다. ' : '생성을 마쳤습니다. ') + `새로 생성 ${ok}건` + (bad ? ` · 오류 ${bad}건` : '') + (GEN.skipped ? ` · 이미 완료(건너뜀) ${GEN.skipped}건` : '')
       + (GEN.volunteer ? ` · 봉사활동 체크 ${GEN.volunteer}건은 생성 대상이 아니라 제외` : '') + (GEN.stop && GEN.pos < GEN.total ? ' — 다시 [생성 시작]을 누르면 남은 항목부터 이어집니다.' : '');
   } catch (e) {
     if (e.status === 401) return;                                 // 로그인 갱신 화면으로 넘어가는 중
@@ -3808,7 +3963,8 @@ function renderGen() {
   $('btnGenStart').disabled = true;
   paintRun(); renderSim();
   if (!d.list.length) { sum.textContent = '학생명단이 비어 있습니다.'; return; }
-  if (!editable(kind)) { sum.textContent = `${CHK[kind].label} 체크 시트가 준비되지 않았습니다. [✅ 체크] 화면에서 먼저 확인해 주세요.`; return; }
+  if (d.dup.length) { sum.textContent = `학생명단에 같은 이름이 있습니다(${d.dup.join(', ')}). 두 학생의 내용이 한 문장으로 섞이지 않도록 생성을 막았습니다. 학생명단에서 "A", "B"를 붙여 구분해 주세요.`; return; }
+  if (!editable(kind)) { sum.textContent = `${CHK[kind].label} 체크 시트가 준비되지 않았습니다. [관찰 체크] 화면에서 먼저 확인해 주세요.`; return; }
   if (kind === 'subject') {
     const subjects = uniq(d.chk.subject.groups.map(g => g.subject)); if (GEN.subject && subjects.indexOf(GEN.subject) === -1) GEN.subject = '';
     const bar = el('div', { class: 'chipbar' }, [el('button', { type: 'button', class: GEN.subject === '' ? 'on' : '', text: '전체 과목', disabled: GEN.running, onclick: () => { GEN.subject = ''; renderGen(); } })]);
@@ -3873,7 +4029,8 @@ const TONE_LABEL = { bad: 'NEIS 한도 초과', long: '목표보다 김', good: 
 function currentJobs(kind) { const m = {}; if (editable(kind)) collectJobs(kind, null, '').jobs.forEach(j => { m[j.key] = j; }); return m; }
 function jobInfo(job) {       // 결과 시트에 함께 적히는 "선택된 활동 / 선택 문구" 문자열 (v9와 같은 형식)
   return job.kind === 'activity' ? job.acts.map(a => `${a.actName}${a.memo ? ' (메모: ' + a.memo + ')' : ''}`).join('\n')
-    : job.kind === 'behavior' ? job.phrases.map(p => p.replace(/^\[.*?\]\s*/, '')).join(' / ') : '';
+    : job.kind === 'behavior' ? job.phrases.map(p => p.replace(/^\[.*?\]\s*/, '')).join(' / ')
+    : job.items.map(it => `${it.domain || job.group}=${it.level}` + (it.memo ? ' (메모: ' + it.memo + ')' : '')).join(' / ');     // [1.1] 교과: 생성 당시의 수준 — 결과 시트 H열에 적어 두고 나중에 체크와 비교
 }
 // [웹앱 추가] 근거 대조 — 체크한 내용(성취기준·활동·메모·특성)에 없는 "의미를 넓히는 낱말"이 든 문장을 찾음.
 //   보증이 아니라 교사의 눈이 가게 하는 표시. 낱말 목록은 실제 생성 결과에서 사실이 번진 유형(확인→챙김, 계산→원리 이해, 시점·빈도 추가, 예측, 강조)에서 뽑음.
@@ -3902,7 +4059,7 @@ function resultNotes(kind, r, job) {
   if (r.status !== DONE) return notes;
   const nf = evidenceFlags(r.text, job).length; if (nf) notes.push('근거 확인 ' + nf);
   if (!job) notes.push('체크가 지워짐');
-  else if (kind !== 'subject' && jobInfo(job).trim() !== r.info.trim()) notes.push('생성 후 체크가 바뀜');
+  else if ((kind !== 'subject' || r.info.trim()) && jobInfo(job).trim() !== r.info.trim()) notes.push('생성 후 체크가 바뀜');
   _detectStyleIssues(r.text).forEach(x => notes.push(x));
   const levelWords = findLevelWords(r.text, levelGuardOf(job));
   if (levelWords.length) notes.push('수준 확인: ' + levelWords.join('·'));
@@ -3932,8 +4089,18 @@ async function saveEdit(kind, r, text) {
     rows: [{ values: textByteCells(kind, text) }], fields: 'userEnteredValue,userEnteredFormat' } }]);
   r.text = text; r.byte = _getByteSize(text);
 }
+// [1.1] 교과 결과 시트 H열 "생성 당시 체크" — 열이 모자라면 늘리고 머리글을 둠 (v9 스크립트는 A~G만 읽어 영향 없음)
+async function ensureInfoCol(kind) {
+  if (kind !== 'subject') return;
+  const sh = State.sheet.map[CHK.subject.result]; if (!sh || State.resHeadInfo === sh.sheetId) return;
+  const req = []; if (sh.columnCount && sh.columnCount < 8) req.push({ appendDimension: { sheetId: sh.sheetId, dimension: 'COLUMNS', length: 8 - sh.columnCount } });
+  req.push({ updateCells: { start: { sheetId: sh.sheetId, rowIndex: 2, columnIndex: 7 }, rows: [{ values: [cellV('생성 당시 체크')] }], fields: 'userEnteredValue' } });
+  await sendBatch(req); if (req.length > 1) sh.columnCount = 8; State.resHeadInfo = sh.sheetId;
+}
 // 한 건 재생성 — 지금의 체크로 새 문장을 만들어 같은 행에 덮어씀. 실패하면 기존 문장은 그대로 둠
 async function regenOne(kind, r, job) {
+  if (State.data.dup.length) throw new Error('학생명단에 같은 이름이 있습니다(' + State.data.dup.join(', ') + '). 이름을 구분한 뒤 다시 시도해 주세요.');
+  await ensureInfoCol(kind);
   GEN.stop = false; GEN.kindRun = kind;
   const bp = buildPrompt(job, State.basePrompt);
   const out = await generateWithLengthControl(bp.prompt, bp.lenSpec.minByte, bp.lenSpec.maxByte, bp.lenSpec.targetChars, bp.guard, {spec:bp.lenSpec,evidence:bp.evidence});
@@ -3946,9 +4113,11 @@ async function regenOne(kind, r, job) {
 }
 async function copyText(text) {
   const t = toPlain(text);
+  let ok = true;
   try { await navigator.clipboard.writeText(t); }
-  catch (e) { const ta = el('textarea', { value: t, style: 'position:fixed;opacity:0' }); document.body.append(ta); ta.select(); try { document.execCommand('copy'); } catch (x) {} ta.remove(); }
-  toast('복사했습니다. (줄바꿈은 한 칸 띄어쓰기로 바꿈)');
+  catch (e) { const ta = el('textarea', { value: t, style: 'position:fixed;opacity:0' }); document.body.append(ta); ta.select(); try { ok = document.execCommand('copy'); } catch (x) { ok = false; } ta.remove(); }
+  if (ok) toast('복사했습니다. (줄바꿈은 한 칸 띄어쓰기로 바꿈)'); else toast('복사하지 못했습니다 — 문장을 직접 선택해 복사해 주세요.', 7000);
+  return ok;
 }
 
 function resultRows(kind) {
@@ -4122,7 +4291,7 @@ function renderNeis() {
       done ? el('span', { class: 'tag', text: '✓ 복사함', style: 'margin-left:8px;background:var(--ok-bg);color:var(--ok)' }) : null]),
       el('p', { class: 'ntext', text: it.text }),
       el('div', { class: 'row', style: 'margin-top:8px' }, [
-        el('button', { class: 'btn' + (done ? ' line' : ''), type: 'button', text: done ? '다시 복사' : '📋 복사', onclick: async () => { await copyText(it.text); const m = neisMarks(); m[it.key] = strHash(it.text); LS.set('neis_' + State.sheet.id, JSON.stringify(m)); renderNeis(); } }),
+        el('button', { class: 'btn' + (done ? ' line' : ''), type: 'button', text: done ? '다시 복사' : '📋 복사', onclick: async () => { if (!(await copyText(it.text))) return; const m = neisMarks(); m[it.key] = strHash(it.text); LS.set('neis_' + State.sheet.id, JSON.stringify(m)); renderNeis(); } }),
         done ? el('button', { class: 'btn line sm', type: 'button', text: '표시 해제', onclick: () => { const m = neisMarks(); delete m[it.key]; LS.set('neis_' + State.sheet.id, JSON.stringify(m)); renderNeis(); } }) : null]));
     body.append(card);
   });
@@ -4243,6 +4412,11 @@ async function saveConfig() {
   try {
     busy('저장하는 중…');
     if (!m[K.config]) throw new Error(`${SHEET_NAMES[K.config]} 탭이 시트에 없습니다.`);
+    {   // [1.1] 화면을 연 뒤 다른 기기·시트에서 항목이 바뀌었는지 확인
+      const got = await gfetch(`${SHEETS_API}/${encodeURIComponent(State.sheet.id)}/values/${encodeURIComponent(a1(K.config, cfgRangeOf(kind)))}?valueRenderOption=UNFORMATTED_VALUE`);
+      const norm = v => JSON.stringify((v || []).map(r => (r || []).map(x => S(x).trim())).map(r => { while (r.length && !r[r.length - 1]) r.pop(); return r; }).filter(r => r.length));
+      if (norm(got.values) !== norm(State.data.raw && State.data.raw[kind])) { busy(''); if (!confirm('이 화면을 연 뒤에 다른 기기나 구글 시트에서 항목이 바뀌었습니다.\n지금 화면의 내용으로 덮어쓸까요? (취소하면 저장하지 않습니다)')) return; busy('저장하는 중…'); }
+    }
     const old = ((State.data.raw && State.data.raw[kind]) || []).length, n = Math.max(old, rows.length), req = [], need = 3 + n - (m[K.config].rowCount || 0);
     if (need > 0) req.push({ appendDimension: { sheetId: m[K.config].sheetId, dimension: 'ROWS', length: need + 10 } });
     if (kind === 'subject' && m[K.config].columnCount && m[K.config].columnCount < w) req.push({ appendDimension: { sheetId: m[K.config].sheetId, dimension: 'COLUMNS', length: w - m[K.config].columnCount } });
@@ -4322,6 +4496,7 @@ async function loadHomeProgress() {            // 홈에서는 조용히 읽음 
 function homeSteps() {
   const box = document.getElementById('homeSteps'); if (!box) return; box.textContent = '';
   const d = State.data, R = State.results, hasKey = !!LS.get('geminiKey'), wait = '확인하는 중…';
+  if (d && d.dup.length) showMsg('homeWarn', `학생명단에 같은 이름이 있습니다: ${d.dup.join(', ')}. 두 학생의 내용이 섞이지 않도록 체크와 생성을 막아 두었습니다. 학생명단에서 "A", "B"를 붙여 구분해 주세요.`, 'err');
   const steps = [];
   steps.push({ t: 'Gemini API 키 넣기', v: 'settings', ok: hasKey, s: hasKey ? '이 브라우저에 저장됨' : '⚙️ 설정에 키 받는 방법 안내가 있습니다' });
   steps.push({ t: '학생명단', v: 'roster', ok: State.studentCount > 0, s: State.studentCount > 0 ? State.studentCount + '명' : '학생 이름을 넣어 주세요 (엑셀에서 붙여넣기 가능)' });
@@ -4813,7 +4988,7 @@ async function onReload() {
 }
 function onDisconnect() {
   if (!confirm('이 시트와의 연결을 끊고 다른 시트를 고를까요?\n(시트 파일은 드라이브에 그대로 남습니다)')) return;
-  LS.del('sheetId'); LS.del('pending'); SS.del('genResume'); SS.set('noAuto', '1'); Saver.q.clear(); State.sheet = null; State.data = null; State.results = null; State.sheetKey = ''; show('connect');
+  LS.del('sheetId'); LS.del('pending'); SS.del('genResume'); SS.del('drafts'); SS.set('noAuto', '1'); Saver.q.clear(); Saver.sg.clear(); State.sheet = null; State.data = null; State.results = null; State.sheetKey = ''; show('connect');
 }
 function onLogout() {
   if (!confirm('로그아웃할까요?')) return;
@@ -4846,7 +5021,15 @@ async function afterLogin() {
         GEN.kind = genResume.kind; GEN.subject = genResume.subject || ''; GEN.all = !genResume.names; GEN.picked = {}; (genResume.names || []).forEach(n => { GEN.picked[n] = true; });
         await show('gen'); runGeneration(genResume);
       }
-      else if (resume && ['roster', 'check', 'settings', 'gen', 'result', 'neis', 'config'].indexOf(resume.view) !== -1) { Object.assign(Cur, resume.cur || {}); await show(resume.view); }
+      else if (resume && ['roster', 'check', 'settings', 'gen', 'result', 'neis', 'config'].indexOf(resume.view) !== -1) {
+        Object.assign(Cur, resume.cur || {});
+        let keep = null; try { keep = JSON.parse(SS.get('drafts') || 'null'); } catch (e) {}
+        SS.del('drafts'); if (keep && keep.id !== savedId) keep = null;
+        if (keep && resume.view === 'result') { RV.kind = keep.rvKind || RV.kind; RV.group = keep.rvGroup || ''; RV.stu = keep.rvStu || ''; }
+        await show(resume.view);
+        if (keep && resume.view === 'result' && Object.keys(keep.rv || {}).length) { RV.draft = keep.rv; renderResults(); toast(`로그인을 갱신했습니다. 저장하지 않은 수정 ${Object.keys(keep.rv).length}건을 되살렸으니 [저장]을 눌러 주세요.`, 9000); }
+        if (keep && resume.view === 'config' && keep.cf) { CF.kind = keep.cf.kind; CF.rows = keep.cf.rows; renderConfig(); cfTouch(); toast('로그인을 갱신했습니다. 저장하지 않은 항목 변경을 되살렸으니 [저장]을 눌러 주세요.', 9000); }
+      }
       else show('home');
       return;
     }
@@ -4917,6 +5100,7 @@ async function boot() {
   $('saveState').onclick = () => { if (Saver.failed) { Saver.failed = false; Saver.flush(); } };
   window.addEventListener('beforeunload', e => { if (((typeof QualityTest !== 'undefined' && QualityTest.running) || Saver.q.size || GEN.running || RV.running || RV.busyKey || Object.keys(RV.draft).length || CF.dirty) && !SS.get('state')) { e.preventDefault(); e.returnValue = ''; } });
   window.addEventListener('online', () => { if (Saver.failed) { Saver.failed = false; Saver.flush(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) onTabBack(); });   // [1.1] 다른 탭·앱에 다녀오면 다른 기기에서 바뀐 내용을 반영 (확인창이 닫힐 때도 생기는 focus 이벤트는 쓰지 않음)
 
   const r = Auth.handleRedirect();
   if (r && !r.ok) {

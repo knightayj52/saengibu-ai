@@ -653,7 +653,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 
 /* ───────── 1. 앱 설정 ───────── */
 const CONFIG = {
-  VERSION: 'web 1.3',
+  VERSION: 'web 1.4',
   CLIENT_ID: '522445423766-m3cop5vh489598e0hkefumd0r202tncp.apps.googleusercontent.com',
   PICKER_KEY: 'AIzaSyDuMaSWfi7yfybCUJnUvghOcirBA5JzXoE',
   APP_ID: '522445423766',                                   // Cloud 프로젝트 번호 (Picker가 고른 파일에 drive.file 권한을 붙이는 데 필요)
@@ -3521,7 +3521,8 @@ ${_getSelectionGuide(items.length, 'subject')}
   · "일부를 ~할 수 있다", "도움을 받아 ~한다"처럼 기초 단계 문장 → 기초를 익히며 노력하는 과정과 성장 가능성 중심으로 서술
 - 평가 등급·수준·단계·도달도 같은 말은 어떤 형태로도 쓰지 말 것. 활동 모습과 성장만 서술.
 - 성취 서술문을 그대로 옮겨 적거나 어미만 바꿔 쓰지 말 것. 서술문의 행동·대상·조건(도움·일부·설명 등)은 그대로 두고, 교실에서 그 행동을 하는 학생의 모습으로 표현을 바꾸어 쓸 것. 표현을 바꾸는 것과 사실을 더하는 것은 다름 — 새 활동·도구·결과·태도를 만들지 말 것.
-- 수업 활동이 적힌 성취기준은 그 활동 안의 장면(읽은 글, 다룬 자료, 만든 것, 나눈 활동 등)에서 학생의 모습을 쓸 것. 수업 활동은 반 전체가 한 일이므로 "무엇을 했는가"만 가져오고, 이 학생이 거기서 어느 정도 해냈는지는 성취 서술문의 범위까지만 쓸 것. 수업 활동의 문장을 그대로 옮기지 말고 서술문의 행동과 이어지는 장면만 골라 쓸 것. 단원 번호·단원명("3. 덧셈과 뺄셈 활동에서" 같은 표현)은 쓰지 말고 활동 자체만 쓸 것. 수업 활동에 없는 장면·도구·결과물은 만들지 말 것.
+- 수업 활동이 적힌 성취기준은 그 활동 안의 장면(읽은 글, 다룬 자료, 만든 것, 나눈 활동 등)에서 학생의 모습을 쓸 것. 수업 활동은 반 전체가 한 일이므로 "무엇을 했는가"만 가져오고, 이 학생이 거기서 어느 정도 해냈는지는 성취 서술문의 범위까지만 쓸 것. 수업 활동의 문장을 그대로 옮기지 말고 서술문의 행동과 이어지는 장면만 골라 쓸 것. 단원 번호·단원명("3. 덧셈과 뺄셈 활동에서" 같은 표현)은 쓰지 말고 활동 자체만 쓸 것. 수업 활동에 없는 장면·도구·결과물은 만들지 말 것.${items.some(i => i.picked) ? '\n- "이 학생의 글에 쓸 장면"이 적힌 성취기준은 그 장면을 글에 반드시 넣되 그 장면만 쓸 것(같은 반 학생들의 글이 서로 달라지도록 학생마다 다른 장면을 나누어 준 것임). 장면은 "~하는 활동에서", "~을 살펴본 뒤"처럼 성취 모습의 배경으로 쓰고, 적히지 않은 다른 수업 장면을 떠올려 덧붙이지 말 것.' : ''}
+- 같은 꾸밈말(올바르게·자세히·적극적으로 등)은 한 글에 한 번만 쓸 것. 여러 서술문에 같은 꾸밈말이 있으면 두 번째부터는 빼거나 뜻이 같은 쉬운 말(올바르게 → 바르게·알맞게)로 바꾸되, 뜻이 더 센 말(정확히·철저히·면밀히·꼼꼼히·체계적으로)로 바꾸지 말 것.
 - 관찰 메모가 있는 성취기준은 그 메모의 장면으로 첫 문장을 시작하고, 서술문은 그 장면을 받쳐 주는 식으로 이어 쓸 것. 수업 활동도 메모도 없는 성취기준은 서술문의 행동을 둘 이상의 문장으로 나누어 풀어 쓸 것(예: "계산하고 과정을 설명함" → 계산하는 모습 한 문장, 설명하는 모습 한 문장).${trait ? '\n- 학생의 개인 특성을 자연스럽게 녹여내되, 체크되지 않은 활동을 임의로 지어내지 마세요.' : ''}
 
 ${lenSpec.rangeText}로 작성하세요. ${lenSpec.hardMaxText}. 글자 수는 참고 목표이며 사실 보존이 우선입니다. 근거가 적으면 목표보다 짧게 작성하세요.
@@ -3867,8 +3868,43 @@ function maskJob(job) {
   if (job.acts) j.acts = job.acts.map(a => Object.assign({}, a, { memo: mk(a.memo), actContent: mk(a.actContent) }));
   return j;
 }
+/* ── [1.4] 수업 장면 나누기 ──
+   같은 성취기준·같은 수준에 체크된 학생들은 AI가 받는 재료가 똑같아 글도 거의 같아진다. 수업 활동(반 전체 공통)에 장면이 여러 개 적혀 있으면
+   학생마다 그 가운데 1~2개씩을 돌려 가며 나누어 준다 — 반 전체가 한 활동이므로 사실이고, 글의 내용이 실제로 달라진다. 교사가 학생별로 입력할 것은 없다. */
+// 교사의 평가 방법을 적은 문장은 수업 장면이 아님 ("⇒ …을 평가함", "…평가에 반영함"). 학생이 한 활동으로서의 "서로의 의견을 평가함"은 장면이므로 남김
+const SCENE_SKIP = /평가에 반영|관찰하여 평가|모두를 평가|채점|배점/, SCENE_ARROW = /^[\s▪■□◦○●•·∙\-–—*※]*[⇒→▶▷➜]/;
+function lessonScenes(lesson) {
+  const out = [];
+  S(lesson).split(/\n+/).forEach(line => {
+    const m = /^(.*?)[(（]([^()（）]{12,})[)）]\s*$/.exec(line.trim()); if (m) line = m[2];      // "단원명 (교수학습 내용)" → 내용만 (단원명은 글에 쓰지 않음)
+    line.split(/(?<=[.!?])\s+/).forEach(raw => {
+      if (SCENE_SKIP.test(raw) || (SCENE_ARROW.test(raw) && /평가/.test(raw))) return;
+      let s = raw.replace(/^[\s▪■□◦○●•·∙\-–—*※⇒→▶▷➜>]+/, '').replace(/^(?:\(?\d{1,2}[.)]|[①-⑳])\s*/, '').trim();
+      if ((s.match(/[(（]/g) || []).length !== (s.match(/[)）]/g) || []).length) s = s.replace(/[()（）]/g, ' ').replace(/\s+/g, ' ').trim();      // 문장을 나누다 짝이 깨진 괄호
+      if (s.replace(/[\s.!?]/g, '').length >= 6 && out.indexOf(s) === -1) out.push(s);
+    });
+  });
+  return out;
+}
+// n번째 학생이 쓸 장면 번호들 (장면 3개 이상이면 2개씩, 2개면 1개씩) — 장면이 고르게 쓰이고 옆 번호 학생과 달라지도록 돌림
+function scenePick(k, nth) {
+  if (k < 2) return [0];
+  const a = nth % k; if (k === 2) return [a];
+  const b = (a + 1 + (Math.floor(nth / k) % (k - 1))) % k;
+  return [a, b].sort((x, y) => x - y);
+}
+function pickScenes(job) {
+  if (!job || job.kind !== 'subject') return job;
+  let any = false;
+  const items = job.items.map((it, ci) => {
+    const sc = it.lesson ? lessonScenes(it.lesson) : []; if (sc.length < 2) return it;
+    any = true;
+    return Object.assign({}, it, { lesson: scenePick(sc.length, (job.si || 0) + ci + (job.reroll || 0)).map(i => sc[i]).join('\n'), picked: true });
+  });
+  return any ? Object.assign({}, job, { items }) : job;
+}
 function buildPrompt(job, basePrompt, settings = State.settings) {
-  job = maskJob(job);                               // [1.3] 메모·특성 속 학생 이름은 가려서 보냄 (결과 시트에 남기는 체크 기록은 원문 그대로)
+  job = pickScenes(maskJob(job));                   // [1.3] 메모·특성 속 학생 이름은 가려서 보냄 · [1.4] 수업 장면은 학생마다 나누어 줌 (결과 시트에 남기는 체크 기록은 원문 그대로)
   const b = buildPromptV9(job, basePrompt, settings);
   b.evidence = evidencePolicy(job);
   b.prompt = applyClosing(applyLevelGuard(b.prompt, job), job.kind, settings.closing) + '\n\n' + b.evidence;
@@ -3880,7 +3916,7 @@ function referenceChars(job, spec) {
   const n = job.kind === 'subject' ? job.items.length : job.kind === 'activity' ? job.acts.length : job.phrases.length;
   const memos = job.kind === 'subject' ? job.items.filter(i => i.memo).length : job.kind === 'activity' ? job.acts.filter(a => a.memo).length : 0;
   const lessons = job.kind === 'subject' ? job.items.filter(i => i.lesson).length : 0;
-  const per = { subject: 55, activity: 60, behavior: 45 }[job.kind], base = 30 + per * n + 45 * memos + 20 * lessons + (job.trait ? 45 : 0);
+  const per = { subject: 55, activity: 60, behavior: 45 }[job.kind], base = 30 + per * n + 45 * memos + 30 * lessons + (job.trait ? 45 : 0);
   return Math.max(60, Math.min(spec.hardMax, Math.round(base / 10) * 10));
 }
 function buildPromptV9(job, basePrompt, settings = State.settings) {
@@ -3891,7 +3927,7 @@ function buildPromptV9(job, basePrompt, settings = State.settings) {
     // 같은 체크 조합의 학생들이 같은 문장으로 시작하지 않도록 학생마다 순서를 섞어 전달 (수준 라벨은 AI에 보내지 않음)
     const shuffled = items.slice();
     for (let s = shuffled.length - 1; s > 0; s--) { const j = Math.floor(Math.random() * (s + 1)); [shuffled[s], shuffled[j]] = [shuffled[j], shuffled[s]]; }
-    const criteriaText = shuffled.map((it, i) => `  ${i + 1}. [${it.domain || subject}] ${it.criteria}` + (it.lesson ? `\n     · 이 성취기준으로 한 수업 활동(반 전체 공통): ${it.lesson}` : '') + (it.memo ? `\n     · 이 학생의 관찰 메모: ${it.memo}` : '')).join('\n');
+    const criteriaText = shuffled.map((it, i) => `  ${i + 1}. [${it.domain || subject}] ${it.criteria}` + (it.lesson ? `\n     · 이 성취기준으로 한 수업 활동(반 전체 공통)${it.picked ? ' 가운데 이 학생의 글에 쓸 장면' : ''}: ${it.lesson.replace(/\n/g, ' / ')}` : '') + (it.memo ? `\n     · 이 학생의 관찰 메모: ${it.memo}` : '')).join('\n');
     const traitBlock = trait ? `\n[이 학생의 개인 특성]\n${trait}\n→ 위 특성을 반영해서 다른 학생과 차별화된 표현을 사용하세요.\n` : '';
     return { prompt: v9SubjectPrompt(basePrompt, schoolLevel, subject, criteriaText, traitBlock, trait, items, lenSpec), lenSpec };
   }
@@ -4150,7 +4186,7 @@ function jobInfo(job) {       // 결과 시트에 함께 적히는 "선택된 �
 // [웹앱 추가] 근거 대조 — 체크한 내용(성취기준·활동·메모·특성)에 없는 "의미를 넓히는 낱말"이 든 문장을 찾음.
 //   보증이 아니라 교사의 눈이 가게 하는 표시. 낱말 목록은 실제 생성 결과에서 사실이 번진 유형(확인→챙김, 계산→원리 이해, 시점·빈도 추가, 예측, 강조)에서 뽑음.
 const WATCH_WORDS = ['원리', '이해', '설명', '챙기', '챙겨', '챙김', '준비함', '수용', '받아들', '달성', '해냄', '습관이', '몸에 배', '정착', '수업 전', '미리', '지속', '항상', '매번', '하나씩', '전반', '꾸준', '점차', '기대됨', '기대', '바람', '것으로',
-  '주도', '이끌', '기여', '리더', '탁월', '뛰어', '우수', '돋보', '매우', '깊이', '다각도', '능숙', '완성', '성실', '꼼꼼', '세심', '배려', '책임감', '적극', '논리', '체계', '창의', '정확', '명확', '효과적', '구체적', '다양한', '풍부', '폭넓', '소통', '배출', '실천', '관계', '공동체', '구성원'];
+  '주도', '이끌', '기여', '리더', '탁월', '면밀', '철저', '완벽', '뛰어', '우수', '돋보', '매우', '깊이', '다각도', '능숙', '완성', '성실', '꼼꼼', '세심', '배려', '책임감', '적극', '논리', '체계', '창의', '정확', '명확', '효과적', '구체적', '다양한', '풍부', '폭넓', '소통', '배출', '실천', '관계', '공동체', '구성원'];
 function evidenceTextOf(job) {
   if (!job) return '';
   const t = job.kind === 'subject' ? job.items.flatMap(it => [it.domain, it.criteria, it.lesson, it.memo]) : job.kind === 'activity' ? job.acts.flatMap(a => [a.actName, a.actContent, a.memo]) : job.phrases.slice();
@@ -4159,7 +4195,8 @@ function evidenceTextOf(job) {
 function evidenceFlags(text, job) {
   if (!job || !text) return [];
   const ev = evidenceTextOf(job), out = [];
-  S(text).split(/(?<=[.!?])\s+/).forEach(sent => { const words = WATCH_WORDS.filter(w => sent.indexOf(w) !== -1 && ev.indexOf(w) === -1); if (words.length) out.push({ sent, words }); });
+  S(text).split(/(?<=[.!?])\s+/).forEach(sent => { const bare = sent.replace(/이끌어\s?(?:내|냄|낸|냈)/g, '○○');      // [1.4] "이끌어 냄"은 "도출함"을 달리 쓴 말 — 앞장서 이끈다는 뜻이 아니므로 표시하지 않음
+    const words = WATCH_WORDS.filter(w => bare.indexOf(w) !== -1 && ev.indexOf(w) === -1); if (words.length) out.push({ sent, words }); });
   return out;
 }
 function evidenceBox(text, job) {
@@ -4184,6 +4221,8 @@ function finalCheck(text, names) {
   if (/([가-힣]{2,})\s+\1(?=[\s.,])/.test(t)) out.push('같은 낱말이 이어짐');
   { const ends = {}; sents.forEach(s => { const w = s.replace(/[.!?"'”’)\]]+$/, '').trim().split(/\s+/).pop(); if (w) ends[w] = (ends[w] || 0) + 1; });      // [1.3] 실제 생성 글 78개에서는 한 글에 같은 끝맺음이 2번까지만 나옴
     const w = Object.keys(ends).find(k => ends[k] >= 3); if (w) out.push(`같은 끝맺음 ${ends[w]}번: ~${w}`); }
+  { const adv = {}; (t.match(/[가-힣]{1,}(?:하게|르게|히|적으로)(?=[\s,.])/g) || []).forEach(w => { adv[w] = (adv[w] || 0) + 1; });      // [1.4] 같은 꾸밈말(올바르게·자세히…) 되풀이
+    const w = Object.keys(adv).find(k => adv[k] >= 3); if (w) out.push(`같은 꾸밈말 ${adv[w]}번: ${w}`); }
   let m = FC_ODD.exec(t); if (m) out.push('어색한 낱말: ' + (m[1] || m[0]));
   if (/(를를|을를|를을|은는|는은|에에|에서에서|으로으로)(?=\s)/.test(t)) out.push('조사가 겹침');
   if (/\s{2,}|\s[.,]|[.,]{2,}|,\./.test(t)) out.push('띄어쓰기·문장부호');
@@ -4276,7 +4315,7 @@ async function regenOne(kind, r, job) {
   if (State.data.dup.length) throw new Error('학생명단에 같은 이름이 있습니다(' + State.data.dup.join(', ') + '). 이름을 구분한 뒤 다시 시도해 주세요.');
   await ensureExtraCols(kind);
   GEN.stop = false; GEN.kindRun = kind;
-  const bp = buildPrompt(job, State.basePrompt);
+  const bp = buildPrompt(Object.assign({}, job, { reroll: 1 + Math.floor(Math.random() * 7) }), State.basePrompt);      // [1.4] 재생성은 수업 장면 조합도 바꿔서
   const out = await generateWithLengthControl(bp.prompt, bp.lenSpec.minByte, bp.lenSpec.maxByte, bp.lenSpec.targetChars, bp.guard, {spec:bp.lenSpec,evidence:bp.evidence});
   if (!out.success) throw Object.assign(new Error(out.error + ((out.daily || out.stuck) && !isLite(_getGeminiModel()) ? ' [AI 문장 생성] 화면에서 가벼운 모델로 바꿀 수 있습니다.' : '')), { daily: !!(out.daily || out.stuck) });
   if (out.levelWords && out.levelWords.length) toast('체크한 수준보다 높게 읽힐 수 있는 표현이 남았습니다: ' + out.levelWords.join(', ') + ' — 확인해 주세요.', 8000);
@@ -4733,7 +4772,7 @@ function homeSteps() {
    항목 설정의 칸(과목·영역·성취기준·상·중·하 등)에 맞게 Gemini가 정리한다.
    표 모양이 학교마다 달라 규칙으로는 못 읽으므로 해석만 AI에 맡기고, 결과는 반드시 미리보기로 확인한 뒤 추가한다.
    hwpx·엑셀·구글시트·붙여넣기는 원문 글자를 앱이 직접 꺼내므로, AI가 돌려준 문장이 원문에 실제로 있는지도 대조한다. */
-const IMPORT_MAX_TEXT = 150000, IMPORT_MAX_FILE = 15 * 1024 * 1024;
+const IMPORT_MAX_TEXT = 450000, IMPORT_MAX_FILE = 15 * 1024 * 1024, IMPORT_CHUNK = 28000;      // [1.4] 긴 문서는 IMPORT_CHUNK 글자씩 나눠 읽음 (64쪽 평가계획 ≈ 3~5토막)
 
 /* ── zip(hwpx·xlsx) 읽기 — 브라우저 내장 압축 해제만 사용 ── */
 async function unzip(buf) {
@@ -4833,6 +4872,16 @@ async function readImportFile(file) {
   if (!mime) throw new Error('읽을 수 없는 파일 형식입니다. 한글(hwpx)·엑셀(xlsx)·PDF·사진(png, jpg) 파일을 올려 주세요.');
   return { name, mime, b64: toBase64(buf) };
 }
+// [1.4] 파일 여러 개를 한 번에 — 글자를 꺼낼 수 있는 파일은 이어 붙이고, PDF·사진은 함께 첨부
+async function readImportFiles(files) {
+  if (files.length === 1) return readImportFile(files[0]);
+  if (files.length > 12) throw new Error('한 번에 12개까지 올릴 수 있습니다. 나눠서 올려 주세요.');
+  const got = []; for (let i = 0; i < files.length; i++) { busy(`파일을 읽는 중… (${i + 1}/${files.length})`); got.push(await readImportFile(files[i])); }
+  const texts = got.filter(g => g.text !== undefined && g.text.trim()), bins = got.filter(g => g.b64);
+  if (!texts.length && !bins.length) throw new Error('파일에서 글자를 찾지 못했습니다. 표가 그림으로 들어 있다면 PDF나 화면 캡처로 올려 주세요.');
+  if (bins.reduce((sum, b) => sum + b.b64.length, 0) > IMPORT_MAX_FILE * 1.34) throw new Error('PDF·사진 파일을 합친 크기가 너무 큽니다(15MB 초과). 나눠서 올려 주세요.');
+  return { name: `파일 ${got.length}개(${got.map(g => g.name).join(', ')})`, text: texts.length ? texts.map(g => `===== 파일: ${g.name} =====\n${g.text}`).join('\n\n') : undefined, bins: bins.map(b => ({ mime: b.mime, b64: b.b64 })) };
+}
 // 구글 스프레드시트를 골라 모든 탭의 값을 읽음 (선생님이 직접 고른 파일만 접근 가능)
 async function readPickedSheet() {
   const picked = await pickSheet(); if (!picked) return null;
@@ -4852,9 +4901,15 @@ const IMPORT_SPEC = {
       'criteria(성취기준)는 "[4국02-04] …"처럼 코드가 붙어 있으면 코드까지 그대로 옮긴다. 한 평가 항목에 성취기준이 여러 개면 줄바꿈(\\n)으로 이어 하나의 criteria에 넣는다.',
       '수준 이름이 상/중/하가 아니어도(예: 잘함/보통/노력요함, A/B/C, 매우잘함/잘함/보통/노력요함) 가장 높은 단계 → high, 가장 낮은 단계 → low, 가운데(4단계면 "보통"에 해당하는 단계) → mid 로 넣는다.',
       '수준별 설명이 문서에 없으면 high/mid/low는 빈 문자열로 둔다.',
-      'lesson(수업 활동)은 그 성취기준으로 무슨 수업·평가 활동을 했는지 적힌 칸의 글이다 — "단원명(교수학습 내용)", "교수·학습 활동", "학습 활동", "평가 요소", "평가 내용", "평가 과제" 같은 칸. 단원명과 활동 내용이 한 칸에 있으면 둘 다 그대로 옮긴다. 그런 칸이 없으면 빈 문자열.',
+      'lesson(수업 활동)은 그 성취기준으로 반 전체가 무슨 수업·평가 활동을 했는지 적힌 글이다. 아래 세 곳에서 찾아, 있는 것을 모두 한 줄에 하나씩 줄바꿈(\\n)으로 이어 넣는다. 어디에도 없으면 빈 문자열.',
+      '  ① 평가계획 표의 "단원명(교수학습 내용)", "교수·학습 활동", "학습 활동", "평가 요소", "평가 내용", "평가 과제" 같은 칸. 단원명과 활동 내용이 한 칸에 있으면 둘 다 그대로 옮긴다.',
+      '  ② 수행평가 기준안의 "수업·평가 주안점"(또는 "수업 및 평가 주안점", "평가 주안점", "평가 과제") 칸에서 학생이 한 활동을 적은 문장. 문장마다 한 줄.',
+      '  ③ 같은 평가의 학생용 평가지·활동지가 문서에 이어져 있으면, 그 평가지의 문항·활동 지시문(예: "선택한 문제의 발생 원인을 조사해 봅시다.")을 문항마다 한 줄.',
+      'lesson에 넣지 않는 것: "~를 평가함", "평가에 반영함"처럼 교사가 평가하는 방법을 적은 문장, 채점 기준(3점·2점·1점, "80%~100% 충족하는 경우"), 평가 항목의 질문("~했는가?"), 예시 답안, 준비물, 학년·반·번호·이름 칸.',
+      '수행평가 기준안처럼 평가 하나가 한 쪽으로 된 문서는 subject를 제목("사회 수행평가 기준안" → 사회)에서, domain을 "영역" 칸에서, high/mid/low를 "평가 기준"의 상/중/하 칸에서 찾는다. 기준안 한 쪽과 그 뒤에 이어지는 평가지는 단원명·평가 요소가 같으면 하나의 항목으로 묶는다.',
+      '문서에 평가가 여러 개 이어져 있으면 평가마다 항목을 하나씩 만든다. 같은 성취기준이 요약 표와 기준안 양쪽에 있어도 각각 그대로 옮긴다(앱이 합친다).',
       '평가 방법(관찰·서술형 등)·시기·배점·비고 같은 다른 칸은 무시한다.'],
-    row: o => [o.subject, o.domain, o.criteria, o.high, o.mid, o.low, o.lesson], need: [0, 2], key: r => r[0] + '|' + r[2] },
+    row: o => [o.subject, o.domain, o.criteria, o.high, o.mid, o.low, o.lesson], need: [0, 2], key: r => r[0] + '|' + r[2], altKey: r => codeKey(r) },
   activity: { what: '창의적 체험활동의 활동 목록', shape: '[{"type":"자율활동|동아리활동|진로활동|봉사활동 중 하나","name":"활동명","content":"활동 내용"}]',
     rules: ['type은 반드시 자율활동, 동아리활동, 진로활동, 봉사활동 중 하나로 쓴다. 문서에 "자율·자치활동"처럼 적혀 있으면 가장 가까운 것으로 고른다.',
       'name(활동명)은 짧은 활동 이름, content는 그 활동의 내용 설명을 문서 문장 그대로 옮긴다. 내용 설명이 없으면 빈 문자열.', '시수·일시·장소·담당자 같은 칸은 무시한다.'],
@@ -4863,6 +4918,36 @@ const IMPORT_SPEC = {
     rules: ['area(영역)는 문서의 분류 이름(예: 수업태도, 책임감)을 쓴다. 분류가 없으면 문구의 핵심 낱말 하나를 쓴다.', 'phrase(문구)는 한 문장씩 나누어 문서 문장 그대로 옮긴다.'],
     row: o => [o.area, o.phrase, ''], need: [0, 1], key: r => r[1] }
 };
+// [1.4] 성취기준 코드([4사09-01])로 같은 항목 찾기 — 문서마다 성취기준 문장의 띄어쓰기·줄바꿈·끝말이 조금씩 달라도 같은 항목으로 봄
+const critCodes = s => uniq((S(s).match(/\[\s*\d{1,2}\s?[가-힣]{1,3}\s?\d{2}\s?-\s?\d{2}\s*\]/g) || []).map(x => x.replace(/\s/g, ''))).sort();
+const codeKey = r => { const c = critCodes(r[2]); return c.length ? squash(r[0]) + '|' + c.join('') : ''; };
+// 줄 단위로 합치기: a의 줄을 그대로 두고, b의 줄 가운데 a에 없는 것만 뒤에 붙임
+function unionLines(a, b) {
+  const out = S(a).split('\n').map(x => x.trim()).filter(Boolean); let acc = out.map(squash).join('\u0001');
+  S(b).split('\n').map(x => x.trim()).filter(Boolean).forEach(l => { const q = squash(l); if (q && acc.indexOf(q) === -1) { out.push(l); acc += '\u0001' + q; } });
+  return out.join('\n');
+}
+// 긴 문서를 토막으로: 표(연속된 "|" 줄)는 되도록 한 덩어리로 두고, 새 기준안·새 파일이 시작하는 줄에서 끊는다. 한 토막보다 큰 표는 머리 줄을 되풀이하며 나눔
+const IMPORT_HEAD = /기준안|평가\s*계획|=====\s*파일:|^\[시트:/;
+function importChunks(text, max) {
+  max = max || IMPORT_CHUNK; text = S(text);
+  if (text.length <= max) return [text];
+  const blocks = []; let tbl = null;
+  text.split('\n').forEach(line => { if (/^\s*\|/.test(line)) { if (!tbl) { tbl = []; blocks.push(tbl); } tbl.push(line); } else { tbl = null; blocks.push([line]); } });
+  const units = [], room = Math.floor(max * 0.8);
+  blocks.forEach(b => {
+    const s = b.join('\n'); if (s.length <= room) { units.push({ s, head: b.length === 1 && s.length < 80 && IMPORT_HEAD.test(s) }); return; }
+    const head = b.length > 3 ? b.slice(0, 2).filter(l => l.length < room / 4) : []; let cur = [], len = 0;
+    b.forEach(line => { for (let i = 0; i < line.length || i === 0; i += room) { const piece = line.slice(i, i + room);
+      if (cur.length && len + piece.length + 1 > room) { units.push({ s: cur.join('\n') }); cur = head.slice(); len = cur.join('\n').length; }
+      cur.push(piece); len += piece.length + 1; } });
+    if (cur.length) units.push({ s: cur.join('\n') });
+  });
+  const out = []; let cur = '';
+  units.forEach(u => { if (cur && (cur.length + u.s.length + 1 > max || (u.head && cur.length > max * 0.55))) { out.push(cur); cur = ''; } cur += (cur ? '\n' : '') + u.s; });
+  if (cur.trim()) out.push(cur);
+  return out;
+}
 function importPrompt(kind) {
   const P = IMPORT_SPEC[kind];
   return `당신은 학교 문서를 표로 옮겨 적는 사무 보조원입니다. 아래 문서에서 ${josa(P.what, '을', '를')} 찾아 JSON 배열로만 출력하세요.\n\n` +
@@ -4890,6 +4975,7 @@ async function geminiJson(parts) {
       countUsage();
       return { text, truncated: cand.finishReason === 'MAX_TOKENS' };
     }
+    if (code === 429) { const q = quotaInfo(body); noteQuota(model, q); if (q.daily) throw new Error(dailyMsg(model, q.limit, quotaOf(model).out || quotaResetAt(Date.now())) + ' ⚙️ 설정에서 모델을 바꾸면 바로 이어 할 수 있습니다.'); }
     if ((code === 429 || code === 503) && attempt < 3) { for (let s = attempt * 15; s > 0; s--) { busy(`AI ${code === 429 ? '사용 한도' : '서버 혼잡'} — ${s}초 뒤 다시 시도합니다…`); await GEN.wait(1000); } busy('AI가 문서를 읽는 중…'); continue; }
     throw new Error(code === 404 ? `모델(${model})을 찾을 수 없습니다 — 종료된 모델이거나 이름이 틀렸습니다. ⚙️ 설정에서 다른 모델을 선택하세요.` : geminiErrorKo(withStatus(new Error(raw || 'HTTP ' + code), code)));
   }
@@ -4934,12 +5020,24 @@ async function runImport() {
     busy('AI가 문서를 읽는 중… (문서 길이에 따라 10초~1분)');
     let text = [src && src.text ? src.text : '', pasted].filter(Boolean).join('\n\n');
     if (text.length > IMPORT_MAX_TEXT) throw new Error(`문서가 너무 깁니다(${Math.round(text.length / 1000)}천 자). 필요한 부분만 나눠서 올려 주세요.`);
-    const parts = [{ text: importPrompt(kind) + (text ? '\n\n[문서]\n' + text : '\n\n(문서는 첨부 파일입니다)') }];
-    if (src && src.b64) parts.push({ inline_data: { mime_type: src.mime, data: src.b64 } });
-    const out = await geminiJson(parts), arr = parseJsonArray(out.text), sq = squash(text), canCheck = !(src && src.b64) && !!text;
-    const haveAt = new Map(), seen = new Set(); CF.rows.forEach((r, i) => { const k = squash(P.key(r)); if (!haveAt.has(k)) haveAt.set(k, i); });
+    const bins = src ? (src.bins || (src.b64 ? [{ mime: src.mime, b64: src.b64 }] : [])) : [];
+    // [1.4] 긴 문서는 토막으로 나눠 차례로 읽고 합친다 (PDF·사진이 섞이면 나눌 수 없어 한 번에)
+    const chunks = bins.length ? [text] : importChunks(text); let arr = [], truncated = false;
+    for (let i = 0; i < chunks.length; i++) {
+      if (chunks.length > 1) busy(`AI가 문서를 읽는 중… (${i + 1}/${chunks.length}토막 · 긴 문서라 나누어 읽습니다)`);
+      const note = chunks.length > 1 ? ` — 긴 문서를 ${chunks.length}토막으로 나눈 것 중 ${i + 1}번째. 이 토막에 있는 내용만 정리하고, 앞뒤가 잘려 성취기준을 알 수 없는 조각은 건너뛸 것` : '';
+      const parts = [{ text: importPrompt(kind) + (chunks[i] ? `\n\n[문서${note}]\n` + chunks[i] : '\n\n(문서는 첨부 파일입니다)') }];
+      bins.forEach(bn => parts.push({ inline_data: { mime_type: bn.mime, data: bn.b64 } }));
+      const out = await geminiJson(parts); arr = arr.concat(parseJsonArray(out.text)); truncated = truncated || out.truncated;
+      if (i < chunks.length - 1) await GEN.wait(_getCallInterval());
+    }
+    const sq = squash(text), canCheck = !bins.length && !!text;
+    const haveAt = new Map(), haveCode = new Map(), seen = new Set();
+    CF.rows.forEach((r, i) => { const k = squash(P.key(r)); if (!haveAt.has(k)) haveAt.set(k, i); const c = P.altKey ? P.altKey(r) : ''; if (c) haveCode.set(c, haveCode.has(c) ? -2 : i); });
+    // 기존 항목 찾기: 글자가 같은 것 → 없으면 성취기준 코드가 같은 것(그 코드의 항목이 하나뿐일 때)
+    const findAt = r => { const k = squash(P.key(r)); if (haveAt.has(k)) return haveAt.get(k); const c = P.altKey ? P.altKey(r) : ''; return c && haveCode.has(c) && haveCode.get(c) >= 0 ? haveCode.get(c) : -1; };
     const segs = canCheck ? uniq(text.split(/\n|\|/).map(x => x.trim()).filter(x => x.length >= 4)) : [];
-    const items = arr.filter(o => o && typeof o === 'object').map(o => P.row(o).map(v => S(v).replace(/\r/g, '').trim()))
+    let found = arr.filter(o => o && typeof o === 'object').map(o => P.row(o).map(v => S(v).replace(/\r/g, '').trim()))
       .filter(r => P.need.every(i => r[i]))
       .map(r => {
         // 원문 대조: 파일에 없는 줄은 파일에서 가장 비슷한 문장으로 자동으로 바로잡는다(AI가 낱말을 바꾸거나 빼먹는 일이 있어서). 비슷한 문장이 없을 때만 경고.
@@ -4947,17 +5045,24 @@ async function runImport() {
         const bad = r.map((v, i) => { if (!canCheck || !v || (kind === 'activity' && i === 0)) return false; let left = false;
           r[i] = v.split('\n').map(line => { if (!squash(line) || sq.indexOf(squash(line)) !== -1) return line; const src = nearestSource(line, segs); if (!src) { left = true; return line; } fixed[i].push({ was: line, src }); return src; }).join('\n');
           return left; });
-        const k = squash(P.key(r)), at = haveAt.has(k) ? haveAt.get(k) : -1, again = seen.has(k); seen.add(k);
-        // 이미 있는 항목이면 지금 저장된 내용과 같은지 (같으면 넣을 필요 없음, 다르면 체크 시 기존 항목을 바꿈)
-        const same = at >= 0 && r.every((v, i) => (kind !== 'subject' && i === CFW[kind] - 1) || squash(v) === squash(CF.rows[at][i]));
-        // 교과: 기존 항목과 성취기준·수준 설명은 같고 비어 있던 수업 활동만 새로 채우는 줄 → 기본으로 체크 (평가계획을 다시 가져와 수업 활동만 채우는 경우)
-        const diffAt = at >= 0 ? r.map((v, i) => i).filter(i => !((kind !== 'subject' && i === CFW[kind] - 1) || squash(r[i]) === squash(CF.rows[at][i]))) : [];
-        const lessonNew = kind === 'subject' && at >= 0 && !!squash(r[6]) && !squash(S(CF.rows[at][6]));   // 기존 항목의 수업 활동이 비어 있고 문서에는 있음
-        const lessonOnly = lessonNew && diffAt.every(i => i === 6);
-        return { row: r, bad, near, fixed, dup: at >= 0 || again, at, same, again, diffAt, lessonNew, lessonOnly, on: !again && (at < 0 || lessonOnly) }; });
+        return { row: r, bad, near, fixed }; });
+    // [1.4] 교과: 같은 성취기준이 여러 곳(요약 표·기준안·다른 토막·다른 파일)에서 나오면 하나로 합침 — 빈 칸은 서로 채우고 수업 활동은 줄을 모음
+    if (kind === 'subject') { const by = new Map(), merged = [];
+      found.forEach(x => { const k = P.altKey(x.row) || squash(P.key(x.row)), m = by.get(k); if (!m) { by.set(k, x); merged.push(x); return; }
+        x.row.forEach((v, i) => { if (!v) return; if (i === 6) { m.row[6] = unionLines(m.row[6], v); m.bad[6] = m.bad[6] || x.bad[6]; m.fixed[6] = m.fixed[6].concat(x.fixed[6]); } else if (!m.row[i]) { m.row[i] = v; m.bad[i] = x.bad[i]; m.fixed[i] = x.fixed[i]; } }); });
+      found = merged; }
+    const items = found.map(x => { const r = x.row, at = findAt(r), k = squash(P.key(r)), again = seen.has(k); seen.add(k);
+        const have = at >= 0 ? CF.rows[at] : null;
+        // 교과의 수업 활동: 기존 글에 없는 줄이 있을 때만 "새로 채울 것이 있음" (비어 있으면 채우고, 있으면 덧붙임)
+        const lessonNew = kind === 'subject' && !!have && squash(unionLines(have[6], r[6])) !== squash(S(have[6]));
+        // 이미 있는 항목이면 지금 저장된 내용과 같은지 — 문서에 없는 칸(빈칸)은 다르다고 보지 않음
+        const diffAt = have ? r.map((v, i) => i).filter(i => !((kind !== 'subject' && i === CFW[kind] - 1) || (kind === 'subject' && i === 6) || (kind === 'subject' && !squash(r[i])) || squash(r[i]) === squash(have[i])
+          || (kind === 'subject' && i === 2 && critCodes(r[2]).length && critCodes(r[2]).join() === critCodes(have[2]).join() && textSim(r[2], have[2]) >= 0.8))) : [];      // 코드가 같고 문장이 거의 같으면(마침표·띄어쓰기 차이) 같은 성취기준
+        const same = !!have && !diffAt.length && !lessonNew, lessonOnly = lessonNew && !diffAt.length;
+        return Object.assign(x, { dup: at >= 0 || again, at, same, again, diffAt: diffAt.concat(lessonNew && diffAt.length ? [6] : []), lessonNew, lessonOnly, lessonAppend: lessonNew && !!squash(S(have[6])), on: !again && (at < 0 || lessonOnly) }); });
     busy('');
     if (!items.length) { toast(`문서에서 ${josa(P.what, '을', '를')} 찾지 못했습니다. 다른 파일이거나 표가 그림으로 들어 있을 수 있습니다.`, 8000); return; }
-    CF.imp = { kind, items, canCheck, truncated: out.truncated, name: src ? src.name : '붙여넣은 글' };
+    CF.imp = { kind, items, canCheck, truncated, chunks: chunks.length, name: src ? src.name : '붙여넣은 글' };
     renderConfig();
     const pv = document.getElementById('cfPreview'); if (pv) pv.scrollIntoView({ block: 'start' });
   } catch (e) { busy(''); if (e.status !== 401) toast('가져오기 실패 — ' + e.message, 9000); }
@@ -4969,14 +5074,15 @@ function importBox() {
   const status = el('span', { class: 'muted', text: CF.src ? '선택됨: ' + CF.src.name : '' });
   const setSrc = async fn => { try { busy('파일을 읽는 중…'); const s = await fn(); busy(''); if (s) { if (s.text !== undefined && !s.text.trim()) throw new Error('파일에서 글자를 찾지 못했습니다. 표가 그림으로 들어 있다면 PDF나 화면 캡처로 올려 주세요.'); CF.src = s; status.textContent = '선택됨: ' + s.name; } }
     catch (e) { busy(''); if (e.status !== 401) toast(e.message, 9000); } };
-  const file = el('input', { type: 'file', accept: '.hwpx,.hwp,.xlsx,.xls,.pdf,.png,.jpg,.jpeg,.webp,.csv,.txt', 'aria-label': '파일 고르기', style: 'max-width:100%', onchange: e => { const f = e.target.files[0]; if (f) setSrc(() => readImportFile(f)); } });
+  const file = el('input', { type: 'file', multiple: true, accept: '.hwpx,.hwp,.xlsx,.xls,.pdf,.png,.jpg,.jpeg,.webp,.csv,.txt', 'aria-label': '파일 고르기 (여러 개 가능)', style: 'max-width:100%', onchange: e => { const fs = Array.from(e.target.files || []); if (fs.length) setSrc(() => readImportFiles(fs)); } });
   return el('details', { class: 'cfpaste', id: 'cfImport', open: !CF.rows.length && !CF.imp, style: 'margin-bottom:10px' }, [
     el('summary', { text: '🤖 문서에서 AI로 가져오기 (한글 hwpx · 엑셀 · PDF · 사진 · 구글시트)' }),
     el('p', { class: 'muted', style: 'margin:8px 0', text: `평가계획 문서를 그대로 올리면 AI가 ${josa(P.what, '을', '를')} 찾아 정리합니다. 표 모양이 달라도 됩니다. 정리된 내용은 미리보기로 확인한 뒤 추가합니다.` }),
+    kind === 'subject' ? el('p', { class: 'muted', style: 'margin:0 0 8px', text: '수행평가 기준안과 평가지(학생이 쓰기 전의 빈 양식)가 들어 있으면 "수업·평가 주안점"과 평가지 문항을 읽어 수업 활동 칸까지 채웁니다. 수십 쪽짜리 파일도 통째로 올리면 앱이 나누어 읽고, 파일을 여러 개 한꺼번에 골라도 됩니다. 이미 넣은 성취기준은 겹쳐 생기지 않고 수업 활동만 채워집니다.' }) : null,
     el('div', { class: 'row' }, [file, el('button', { class: 'btn line sm', type: 'button', text: '구글 시트에서 고르기', onclick: () => setSrc(readPickedSheet) }), status]),
     el('textarea', { rows: 2, value: CF.srcText || '', placeholder: '또는 문서 내용을 여기에 그대로 붙여넣기 (표 모양이 깨져도 괜찮습니다)', 'aria-label': '문서 내용 붙여넣기', style: 'margin-top:8px', oninput: e => { CF.srcText = e.target.value; } }),
     el('p', { class: 'row', style: 'margin:10px 0 0' }, [el('button', { class: 'btn', type: 'button', text: 'AI로 정리하기', onclick: runImport }),
-      el('span', { class: 'muted', text: '문서 내용이 선생님의 Gemini 키로 Google에 전송됩니다. 학생 정보가 든 문서는 올리지 마세요. · 예전 형식 .hwp는 hwpx나 PDF로 저장해서 올려 주세요.' })])]);
+      el('span', { class: 'muted', text: '문서 내용이 선생님의 Gemini 키로 Google에 전송됩니다. 학생 이름이나 학생이 쓴 답이 든 문서는 올리지 마세요(평가지는 빈 양식만). · 예전 형식 .hwp는 hwpx나 PDF로 저장해서 올려 주세요.' })])]);
 }
 function importPreview() {
   const imp = CF.imp, kind = imp.kind, labels = { subject: ['과목', '영역', '성취기준', '상', '중', '하', '수업 활동'], activity: ['유형', '활동명', '내용'], behavior: ['영역', '문구'] }[kind];
@@ -4985,14 +5091,15 @@ function importPreview() {
   const paint = () => { const n = imp.items.filter(x => x.on).length; count.textContent = `${n}줄 선택`; btn.textContent = `선택한 ${n}줄 추가`; btn.disabled = !n; };
   box.append(el('h3', { text: `🔎 미리보기 — ${imp.name}에서 ${imp.items.length}줄을 찾았습니다` }),
     el('p', { class: 'muted', style: 'margin:4px 0 8px', text: 'AI가 옮겨 적은 것이라 틀릴 수 있습니다. 원문과 비교해 확인하고, 넣을 줄만 체크해 추가하세요. 추가한 뒤에도 고칠 수 있습니다.' }));
+  if (imp.chunks > 1) box.append(el('div', { class: 'msg info', text: `긴 문서라 ${imp.chunks}토막으로 나누어 읽고 하나로 합쳤습니다. 빠진 평가가 없는지 과목별 개수를 한 번 확인해 주세요.` }));
   if (imp.truncated) box.append(el('div', { class: 'msg err', text: '문서가 길어 AI의 답이 중간에 잘렸습니다. 뒤쪽 항목이 빠졌을 수 있으니 과목별로 나눠서 다시 올려 주세요.' }));
   if (nBad) box.append(el('div', { class: 'msg err', text: `⚠ ${nBad}줄에 원문에서 찾을 수 없는 글이 있습니다(빨간 칸). AI가 문장을 바꿨거나 지어냈을 수 있으니 꼭 확인하세요.` }));
   else if (imp.canCheck) box.append(el('div', { class: 'msg ok', text: '✓ 모든 글이 올린 파일에 그대로 있는 문장입니다. (칸이 맞게 나뉘었는지만 확인하세요)' }));
   if (nFix) box.append(el('div', { class: 'msg info', text: `AI가 낱말을 바꾸거나 빠뜨린 ${nFix}곳은 올린 파일의 문장으로 자동으로 바로잡았습니다. 바로잡은 칸 아래에 AI가 옮겼던 글을 남겨 두었습니다(노란색이 달랐던 글자).` }));
   else if (!imp.canCheck) box.append(el('div', { class: 'msg info', text: 'PDF·사진은 앱이 원문 글자를 꺼낼 수 없어 자동 대조를 못 합니다. 문서와 직접 비교해 확인해 주세요.' }));
   const nLesson = imp.items.filter(x => x.lessonOnly).length;
-  if (nLesson) box.append(el('div', { class: 'msg ok', text: `✓ 이미 있는 ${nLesson}줄에 비어 있던 "수업 활동"을 찾아 채웁니다(체크해 두었습니다). 추가하면 AI가 이 수업 장면 안에서 글을 씁니다.` }));
-  const fillLesson = it => { if (!(it.lessonNew && it.at >= 0 && CF.rows[it.at])) return; CF.rows[it.at][6] = it.row[6]; it.lessonNew = false; it.lessonOnly = false; it.on = false; it.filled = true; };
+  if (nLesson) box.append(el('div', { class: 'msg ok', text: `✓ 이미 있는 ${nLesson}줄의 "수업 활동"을 찾아 채웁니다(체크해 두었습니다 — 비어 있으면 채우고, 적어 둔 것이 있으면 그 뒤에 새 줄만 덧붙입니다). 성취기준과 수준 문장은 그대로 두므로 체크 시트는 바뀌지 않습니다.` }));
+  const fillLesson = it => { if (!(it.lessonNew && it.at >= 0 && CF.rows[it.at])) return; CF.rows[it.at][6] = unionLines(CF.rows[it.at][6], it.row[6]); it.lessonNew = false; it.lessonOnly = false; it.on = false; it.filled = true; };
   const nLessonMore = imp.items.filter(x => x.lessonNew && !x.lessonOnly).length;
   if (nDup - nLesson) box.append(el('div', { class: 'msg info' }, [`이미 항목에 있는 ${nDup - nLesson}줄은 체크를 꺼 두었습니다. "기존과 내용이 다름" 줄은 성취기준이나 수준 문장이 지금 저장된 것과 다른 줄이라, 체크하면 기존 항목이 이 내용으로 바뀌고 체크 시트도 다시 맞춰야 합니다. 어느 칸이 다른지 줄마다 적어 두었습니다.`]
     .concat(nLessonMore ? [' ', el('button', { class: 'btn line sm', type: 'button', text: `이 ${nLessonMore}줄도 수업 활동만 채우기 (성취기준·수준 문장은 기존 그대로)`, onclick: () => { imp.items.filter(x => x.lessonNew && !x.lessonOnly).forEach(fillLesson); cfTouch(); renderConfig(); toast(`${nLessonMore}줄의 수업 활동을 채웠습니다. [저장]을 눌러 주세요.`, 5000); } })] : [])));
@@ -5006,12 +5113,15 @@ function importPreview() {
         const notes = (it.fixed[i] || []).map(fx => { const dm = diffMarks(fx.was, fx.src); return el('p', { class: 'src' }, [el('b', { text: '✓ 파일 글로 바로잡음 ' }), 'AI가 옮긴 글: '].concat(markSpans(dm[0]))); });
         if (it.bad[i]) notes.push(el('p', { class: 'src', text: '↳ 올린 파일에서 비슷한 문장을 찾지 못했습니다. AI가 지어냈거나 여러 칸의 글을 합친 것일 수 있습니다.' }));
         return notes.length ? el('div', null, [p].concat(notes)) : p;
-      }).concat(it.dup ? [el('p', { class: 'row' }, [el('span', { class: 'tag', text: it.again ? '위와 같은 항목' : it.filled ? '수업 활동을 채웠음 (저장하면 반영)' : it.same ? '이미 있음 (내용 같음)' : it.lessonOnly ? '이미 있음 — 수업 활동만 새로 채움 (체크하면 채워짐)' : '이미 있음 — 기존과 내용이 다름 (체크하면 기존 항목을 바꿈)' + (it.diffAt.length ? ' · 다른 칸: ' + it.diffAt.map(i => labels[i]).join(', ') : ''), style: it.at >= 0 && !it.same ? 'background:var(--soft);color:var(--navy)' : '' })]
+      }).concat(it.dup ? [el('p', { class: 'row' }, [el('span', { class: 'tag', text: it.again ? '위와 같은 항목' : it.filled ? '수업 활동을 채웠음 (저장하면 반영)' : it.same ? '이미 있음 (내용 같음)' : it.lessonOnly ? (it.lessonAppend ? '이미 있음 — 수업 활동에 새 줄을 덧붙임 (체크하면 덧붙여짐)' : '이미 있음 — 수업 활동만 새로 채움 (체크하면 채워짐)') : '이미 있음 — 기존과 내용이 다름 (체크하면 기존 항목을 바꿈)' + (it.diffAt.length ? ' · 다른 칸: ' + it.diffAt.map(i => labels[i]).join(', ') : ''), style: it.at >= 0 && !it.same ? 'background:var(--soft);color:var(--navy)' : '' })]
         .concat(it.lessonNew && !it.lessonOnly ? [el('button', { class: 'btn line sm', type: 'button', text: '수업 활동만 채우기', title: '성취기준·수준 문장은 지금 저장된 것을 그대로 두고 수업 활동 칸만 이 내용으로 채웁니다', onclick: () => { fillLesson(it); cfTouch(); renderConfig(); } })] : []))] : [])));
     box.append(card);
   });
   btn.onclick = () => { const add = imp.items.filter(x => x.on); add.forEach(x => { const a = x.row.slice(); while (a.length < CFW[kind]) a.push('');
-      if (x.at >= 0 && CF.rows[x.at]) { if (kind !== 'subject') a[CFW[kind] - 1] = CF.rows[x.at][CFW[kind] - 1]; CF.rows[x.at] = a; } else CF.rows.push(a); });
+      if (x.at >= 0 && CF.rows[x.at]) { const have = CF.rows[x.at];
+        if (kind !== 'subject') a[CFW[kind] - 1] = have[CFW[kind] - 1];
+        else { for (let i = 0; i < 6; i++) if (!a[i] || x.diffAt.indexOf(i) === -1) a[i] = have[i]; a[6] = unionLines(have[6], a[6]); }      // [1.4] 문서에 없거나 같다고 본 칸은 기존 글자 그대로 두고(체크 시트가 흔들리지 않게), 수업 활동은 덧붙임
+        CF.rows[x.at] = a; } else CF.rows.push(a); });
     CF.imp = null; CF.src = null; CF.srcText = ''; CF.grp = ''; cfTouch(); renderConfig(); toast(`${add.length}줄을 추가했습니다. 내용을 확인하고 [저장]을 눌러 주세요.`, 6000); };
   box.append(el('p', { class: 'row', style: 'margin:12px 0 0' }, [btn, el('button', { class: 'btn line', type: 'button', text: '버리기', onclick: () => { CF.imp = null; renderConfig(); } }), count]));
   paint();

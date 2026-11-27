@@ -4,6 +4,8 @@ const { setup, generate, stop, makeChecker, quota429, NAMES } = require('./harne
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const rowsOf = f => f.grid('교과평가결과', 20, 6).slice(3).filter(r => r[0]);
 const settled = t => t.p.waitForFunction(() => !GEN.running && /⚠|마쳤|중지|멈췄/.test(GEN.msg || ''), null, { timeout: 60000 });
+// 버튼을 눌러 생성을 (다시) 시작하고 끝날 때까지 — 앞선 실행의 끝 문구를 지운 뒤 눌러, 시작 전에 끝난 것으로 잘못 보지 않게 함
+const press = async (t, sel) => { await t.p.evaluate(() => { GEN.msg = ''; }); await t.p.click(sel); await settled(t); await t.idle(); };
 (async () => {
   let total = 0;
   try {
@@ -19,7 +21,7 @@ const settled = t => t.p.waitForFunction(() => !GEN.running && /⚠|마쳤|중�
       ok(/이 모델은 오늘 무료 횟수를 모두 썼습니다/.test(await p.locator('#genReady').innerText()), '생성 화면 위쪽에도 오늘 한도를 다 썼다고 보임', await p.locator('#genReady').innerText());
       ok(await p.locator('#btnLite').isVisible(), '[가벼운 모델로 바꿔 이어서 생성] 버튼이 보임');
       const before = t.gem.models.length;
-      await p.click('#btnLite'); await settled(t); await t.idle(); await wait(300);
+      await press(t, '#btnLite'); await wait(300);
       rows = rowsOf(f);
       ok(rows.length === 12 && rows.every(r => /완료/.test(r[4])) && /마쳤/.test(await p.evaluate(() => GEN.msg)), '버튼 한 번으로 남은 7건을 이어 만들어 12건 완성', { n: rows.length, msg: await p.evaluate(() => GEN.msg) });
       ok(t.gem.models.slice(before).length === 7 && t.gem.models.slice(before).every(m => m === 'gemini-3.5-flash-lite'), '이어 만든 7건은 가벼운 모델로 호출', t.gem.models.slice(before));
@@ -36,11 +38,12 @@ const settled = t => t.p.waitForFunction(() => !GEN.running && /⚠|마쳤|중�
       await p.locator('#genReady button', { hasText: '가벼운 모델로 바꾸기' }).click(); await t.idle(); await wait(200);
       ok(await p.evaluate(() => State.settings.model) === 'gemini-3.5-flash-lite' && !(await p.evaluate(() => GEN.running)) && !t.gem.calls.length, '[가벼운 모델로 바꾸기]는 모델만 바꾸고 생성을 시작하지는 않음');
       let left = 3; t.gem.fail = model => left-- > 0 ? null : quota429('day', 500, model);
-      await p.click('#btnGenStart'); await settled(t); await t.idle();
+      await press(t, '#btnGenStart');
       const msg = await p.evaluate(() => GEN.msg);
       ok(rowsOf(f).length === 3 && /gemini-3\.5-flash-lite · 하루 500회/.test(msg) && !(await p.locator('#btnLite').count()) && /한도가 다시 채워진 뒤/.test(await p.locator('#genAct').innerText()), '가벼운 모델의 한도면 바꿀 모델을 권하지 않고, 언제 이어 할 수 있는지 알림', { msg, act: await p.locator('#genAct').innerText() });
       // 한도가 풀리면(다음 날) 그대로 이어서
-      t.gem.fail = null; await p.click('#btnGenStart'); await settled(t); await t.idle();
+      t.gem.fail = null; await press(t, '#btnGenStart');
+      await p.waitForFunction(() => !/오늘 무료 횟수를 모두 썼습니다/.test(document.getElementById('genReady').innerText), null, { timeout: 8000 }).catch(() => {});      // 끝난 뒤 화면을 다시 그릴 때까지
       ok(rowsOf(f).length === 12 && rowsOf(f).every(r => /완료/.test(r[4])) && !/오늘 무료 횟수를 모두 썼습니다/.test(await p.locator('#genReady').innerText()), '한도가 풀린 뒤 [생성 시작] → 남은 9건을 이어 12건 완성, 소진 표시도 사라짐');
       // 결과 화면에서 여러 건을 재생성하다 하루 한도에 걸리면 남은 것은 시도하지 않음
       await t.go('result'); t.gem.fail = model => quota429('day', 500, model); const c0 = t.gem.calls.length;
@@ -62,7 +65,7 @@ const settled = t => t.p.waitForFunction(() => !GEN.running && /⚠|마쳤|중�
       const m2 = await t2.p.evaluate(() => GEN.msg);
       ok(rowsOf(t2.f).length === 0 && t2.gem.calls.length === 3 && /기다려도 사용 한도가 풀리지 않습니다/.test(m2) && await t2.p.locator('#btnLite').isVisible(), '세 번(1분 넘게) 시도해도 한도 초과면 그 건에서 멈추고 가벼운 모델을 권함 — 건마다 몇 분씩 기다리지 않음', { rows: rowsOf(t2.f).length, calls: t2.gem.calls.length, m2 });
       ok(await t2.p.evaluate(() => _getCallInterval()) > 7000, '종류를 모르는 한도 초과 뒤에는 간격을 넓힘');
-      t2.gem.status = 200; await t2.p.click('#btnGenStart'); await settled(t2); await t2.idle();
+      t2.gem.status = 200; await press(t2, '#btnGenStart');
       ok(rowsOf(t2.f).length === 12 && rowsOf(t2.f).every(r => /완료/.test(r[4])), '풀린 뒤 다시 시작하면 12건을 모두 완성');
       ok(!t.errs.length && !t2.errs.length, '콘솔 오류 없음', t.errs.concat(t2.errs)); await t2.close(); total += fails(); }
 

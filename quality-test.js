@@ -116,7 +116,7 @@ const QualityTest = (() => {
             Object.assign(data.attempts[data.attempts.length-1],clean({response:out,elapsedMs:Date.now()-lastRequest},key));save();paintProgress();
             if(stopped)throw Error('사용자가 중지했습니다.');
             if(timedOut)throw Error('응답 대기 60초를 넘겨 중지했습니다. 이어서 실행할 수 있습니다.');
-            if(!out.success)throw Error(out.rate?'API 사용 한도에 도달했습니다. 시간이 지난 뒤 이어서 실행해 주세요.':out.error||'응답을 받지 못했습니다.');
+            if(!out.success)throw Error(out.daily?out.error+' 한도가 채워진 뒤 이어서 실행하거나, 설정에서 모델을 바꿔 주세요.':out.rate?'API 사용 한도에 도달했습니다. 시간이 지난 뒤 이어서 실행해 주세요.':out.error||'응답을 받지 못했습니다.');
             return out;
           };
           const out=await generateWithLengthControl(bp.prompt,bp.lenSpec.minByte,bp.lenSpec.maxByte,bp.lenSpec.targetChars,bp.guard,{retry,spec:bp.lenSpec,evidence:bp.evidence,report:msg=>{message=label+' · '+msg;paintProgress();}});

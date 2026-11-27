@@ -45,6 +45,24 @@ const { open, stop } = require('./harness.cjs');
     const b = (t, want) => { const g = !!bad(c(t)); if (g !== want) { fail++; log.push(['✗ badAnswer', want ? '걸려야 함' : '걸리면 안 됨', ':', t, '→', bad(c(t))].join(' ')); } };
     ["I'm sorry, but I can't help with that request.", '죄송합니다. 제공된 정보만으로는 작성하기 어렵습니다. 추가 정보를 알려주시면 작성해 드리겠습니다.', '[성취기준 목록]\n1. [읽기] 글쓴이의 의견에 대한 자신의 생각을 간단히 말함.', '', '함.', '근거를 들어 (⚠️ 응답이 잘렸을 수 있음)'].forEach(t => b(t, true));
     ['도움을 받아 덧셈의 일부를 계산함.', '친구에게 죄송한 마음을 편지로 전함.', 'PPT 자료를 만들어 모둠 친구들 앞에서 발표함.', '[4국02-04] 관련 활동에서 글쓴이의 의견을 파악함.', '영어 시간에 Hello, How are you 표현을 익혀 친구와 대화함.'].forEach(t => b(t, false));
+    // ⑥ [1.3] 이름 가리기 — 성+이름과 "○○이는" 꼴만 가리고, 보통 낱말일 수 있는 것은 건드리지 않음
+    const NM = ['김가람', '이나래', '박다온', '최라온', '정마루', '한바다'];
+    const mk = (inp, self, want) => { const got = maskNames(inp, self, NM); if (got !== want) { fail++; log.push(['✗ 이름 가리기\n   입력:', inp, '\n   기대:', want, '\n   실제:', got].join(' ')); } };
+    mk('김가람은 발표를 잘함.', '김가람', '이 학생은 발표를 잘함.'); mk('이나래는 친구를 도움.', '이나래', '이 학생은 친구를 도움.'); mk('이나래가 발표함.', '이나래', '이 학생이 발표함.');
+    mk('박다온과 짝 활동을 함.', '김가람', '친구와 짝 활동을 함.'); mk('박다온이 도와줌.', '김가람', '친구가 도와줌.'); mk('박다온을 도와줌.', '김가람', '친구를 도와줌.'); mk('박다온이랑 놀이함.', '김가람', '친구랑 놀이함.');
+    mk('이나래와 박다온에게 설명함.', '김가람', '친구와 친구에게 설명함.'); mk('최라온으로 정함.', '김가람', '친구로 정함.'); mk('김가람이는 밝음.', '김가람', '이 학생은 밝음.'); mk('김가람의 발표를 들음.', '이나래', '친구의 발표를 들음.');
+    mk('가람이는 밝고 다온이와 친함.', '김가람', '이 학생은 밝고 친구와 친함.'); mk('다온이가 어려워하자 라온이를 불러 함께 도움.', '김가람', '친구가 어려워하자 친구를 불러 함께 도움.');
+    mk('바다를 조사함. 나래를 펼침. 마루를 닦음.', '김가람', '바다를 조사함. 나래를 펼침. 마루를 닦음.'); mk('아가람이는 책 속 인물임.', '김가람', '아가람이는 책 속 인물임.'); mk('', '김가람', ''); mk('모둠 활동에 적극적으로 참여함.', '김가람', '모둠 활동에 적극적으로 참여함.');
+    // ⑦ [1.3] 같은 끝맺음 반복
+    const fc = (t, want) => { const g = finalCheck(t, []).some(x => /같은 끝맺음/.test(x)); if (g !== want) { fail++; log.push(['✗ 끝맺음', want ? '잡아야 함' : '잡으면 안 됨', ':', t, finalCheck(t, [])].join(' ')); } };
+    fc('글을 읽고 생각을 말함. 친구에게 이유를 말함. 느낀 점을 말함.', true); fc('글을 읽고 생각을 말함. 친구에게 이유를 말함. 느낀 점을 글로 씀.', false); fc('모습을 보임. 태도를 보임. 관심을 보임. 흥미를 보임.', true);
+    // ⑧ [1.3] 한도 응답 읽기
+    const qi = quotaInfo({ error: { details: [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', quotaValue: '20' }] }, { retryDelay: '34.5s' }] } });
+    if (!(qi.daily && qi.limit === 20 && qi.retrySec === 35)) { fail++; log.push('✗ quotaInfo(하루) ' + JSON.stringify(qi)); }
+    const qm = quotaInfo({ error: { details: [{ violations: [{ quotaId: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier', quotaValue: '5' }] }] } });
+    if (!(!qm.daily && qm.perMin === 5)) { fail++; log.push('✗ quotaInfo(분당) ' + JSON.stringify(qm)); }
+    const q0 = quotaInfo({ error: { message: 'Quota exceeded' } }); if (q0.daily || q0.perMin) { fail++; log.push('✗ quotaInfo(내용 없음) ' + JSON.stringify(q0)); }
+    const at = quotaResetAt(Date.UTC(2026, 10, 27, 3, 0, 0)); if (new Date(at).toISOString() !== '2026-11-27T08:00:00.000Z') { fail++; log.push('✗ quotaResetAt ' + new Date(at).toISOString()); }   // 태평양 표준시 자정 = UTC 08:00
     return { fail, log };
   });
   r.log.forEach(l => console.log(l));

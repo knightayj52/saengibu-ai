@@ -200,7 +200,7 @@ async function badAnswers() {                     // AI가 이상한 답을 줄 
   await t2.close();
   const t3 = await setup(); t3.gem.status = 429; await generate(t3);
   const r3 = t3.f.grid('교과평가결과', 20, 6).slice(3).filter(r => r[0]);
-  ok(r3.length === 2 && /연속으로 실패해 멈췄습니다/.test(await t3.p.evaluate(() => GEN.msg)), 'API 한도 초과가 2건 이어지면 멈춤', { rows: r3.length, msg: await t3.p.evaluate(() => GEN.msg) });
+  ok(r3.length === 0 && /기다려도 사용 한도가 풀리지 않습니다/.test(await t3.p.evaluate(() => GEN.msg)), 'API 한도 초과가 기다려도 풀리지 않으면 그 건에서 멈춤 (오류 행을 남기지 않음)', { rows: r3.length, msg: await t3.p.evaluate(() => GEN.msg) });
   t3.gem.status = 200; await t3.p.click('#btnGenStart'); await t3.p.waitForFunction(() => !GEN.running && /마쳤/.test(GEN.msg || ''), null, { timeout: 60000 }).catch(() => {});
   const r4 = t3.f.grid('교과평가결과', 20, 6).slice(3).filter(r => r[0]);
   ok(r4.length === 12 && r4.every(r => /완료/.test(r[4])), '원인이 풀린 뒤 다시 시작하면 실패 행을 지우고 12건을 모두 완성', r4.map(r => r[4]));

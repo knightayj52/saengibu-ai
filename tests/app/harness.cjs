@@ -26,7 +26,7 @@ async function stop() { if (browser) await browser.close(); if (server) server.c
 async function open(opts = {}) {
   await start();
   const f = opts.fake || new Fake(), errs = [], dialogs = [];
-  const gem = { calls: [], reply: opts.reply || (() => '모둠 활동에서 친구의 의견을 듣고 자신의 생각을 말함. 맡은 역할을 끝까지 해냄.'), status: 200 };
+  const gem = { calls: [], models: [], fail: null, reply: opts.reply || (() => '모둠 활동에서 친구의 의견을 듣고 자신의 생각을 말함. 맡은 역할을 끝까지 해냄.'), status: 200 };
   const ctx = await browser.newContext({ viewport: { width: opts.w || 1100, height: opts.h || 900 } }), p = await ctx.newPage();
   p.on('pageerror', e => errs.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errs.push('console: ' + m.text()); });
@@ -34,6 +34,9 @@ async function open(opts = {}) {
   await p.route(/sheets\.googleapis\.com|www\.googleapis\.com/, r => { const q = r.request(); let body = null; try { body = q.postData() ? JSON.parse(q.postData()) : null; } catch (e) {} const res = f.handle(q.method(), q.url(), body); r.fulfill({ status: res.status, contentType: 'application/json', body: JSON.stringify(res.json) }); });
   await p.route(/generativelanguage\.googleapis\.com/, async r => {
     const body = JSON.parse(r.request().postData() || '{}'), prompt = (((body.contents || [])[0] || {}).parts || []).map(x => x.text || '').join(''); gem.calls.push(prompt);
+    const model = decodeURIComponent((r.request().url().match(/models\/([^:?]+)/) || [])[1] || ''); gem.models.push(model);
+    const fail = gem.fail && gem.fail(model, prompt, gem.calls.length);      // 모델·회차별 오류 흉내: { status, body } 를 돌려주면 그대로 응답
+    if (fail) return r.fulfill({ status: fail.status, contentType: 'application/json', body: JSON.stringify(fail.body) });
     if (gem.status !== 200) return r.fulfill({ status: gem.status, contentType: 'application/json', body: JSON.stringify({ error: { message: gem.status === 429 ? 'Quota exceeded (rate limit)' : 'stub ' + gem.status } }) });
     const out = await gem.reply(prompt, gem.calls.length);
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(typeof out === 'string' ? { candidates: [{ content: { parts: [{ text: out }] }, finishReason: 'STOP' }] } : out) });
@@ -91,4 +94,8 @@ function makeChecker(name) {
   const ok = (cond, msg, extra) => { if (cond) console.log('  ✓ ' + msg); else { fail++; console.log('  ✗ ' + msg + (extra !== undefined ? '  → ' + JSON.stringify(extra).slice(0, 600) : '')); } };
   return { ok, fails: () => fail };
 }
-module.exports = { open, setup, generate, start, stop, levelRow, makeChecker, Fake, NAMES, TSV, ready };
+// Google이 한도 초과(429) 때 돌려주는 응답 모양 — kind: 'day' | 'minute', limit: 한도 값
+const quota429 = (kind, limit, model, retry) => ({ status: 429, body: { error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: `You exceeded your current quota, please check your plan and billing details. * Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: ${limit}, model: ${model}`,
+  details: [{ '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaMetric: 'generativelanguage.googleapis.com/generate_content_free_tier_requests', quotaId: kind === 'day' ? 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' : 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier', quotaDimensions: { location: 'global', model }, quotaValue: String(limit) }] },
+    { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: (retry || 21) + 's' }] } } });
+module.exports = { open, setup, generate, start, stop, levelRow, makeChecker, Fake, NAMES, TSV, ready, quota429 };

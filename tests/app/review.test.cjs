@@ -1,4 +1,4 @@
-// web 1.2 검토 흐름 회귀 테스트 — 최종 점검(규칙 기반) 표시, 검토 완료 표시(시트 저장), 유사도 자동 표시, NEIS 화면 안내, 화면 문구
+// 검토 흐름 회귀 테스트 — 최종 점검(규칙 기반) 표시, 검토 완료 표시(시트 저장), 한꺼번에 검토 표시, 유사도 자동 표시, 검토한 문장만 NEIS로, 화면 문구
 // 실행: node tests/app/review.test.cjs
 const { open, setup, generate, stop, makeChecker } = require('./harness.cjs');
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -53,11 +53,25 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       await p.locator('#resBody .rcard').nth(2).locator('textarea').fill('고치는 중인 문장임.'); await p.locator('#resBody .rcard').nth(2).locator('.rvbtn').click(); await wait(300);
       ok(/먼저 \[저장\]/.test(await t.toast()) && await p.locator('#rvCount').innerText() === '검토 0/12', '고치던 글이 저장 전이면 먼저 저장하라고 안내');
       await p.evaluate(() => { RV.draft = {}; });
-      // NEIS 입력 화면
+      // NEIS 입력 화면 — [1.3] 기본은 "검토함" 표시를 한 문장만
       await t.go('neis');
-      ok(/"검토함" 표시가 없는 문장이 12건/.test(await p.locator('#neisUnrev').innerText()) && await p.locator('#neisBody .ncard .tag', { hasText: '미검토' }).count() > 0, 'NEIS 입력 화면: 미검토 문장 수를 알리고 카드에 "미검토" 표시');
-      await p.locator('#neisUnrev button').click(); await p.waitForSelector('#v-result:not([hidden])'); await t.idle();
+      ok(/"검토함" 표시를 한 문장 0건만[\s\S]*검토하지 않은 12건은 빼 두었습니다/.test(await p.locator('#neisUnrev').innerText()) && await p.locator('#neisBody .ncard').count() === 0, 'NEIS 입력 화면: 검토하지 않은 12건은 목록에서 빼고 그 사실을 알림', (await p.locator('#neisUnrev').innerText()).slice(0, 120));
+      await p.click('#neisShowAll');
+      ok(await p.locator('#neisBody .ncard .tag', { hasText: '미검토' }).count() > 0 && /함께 보입니다/.test(await p.locator('#neisUnrev').innerText()) && /전송 대상 6명/.test(await p.locator('#neisBar').innerText()), '[검토하지 않은 문장도 보기] → 모두 보이고 카드에 "미검토" 표시 (전송 대상도 6명)', (await p.locator('#neisBar').innerText()).match(/전송 대상 \d+명/));
+      await p.reload(); await p.waitForFunction(() => typeof State !== 'undefined' && State.view && State.view !== 'loading'); await t.go('neis');
+      ok(await p.locator('#neisBody .ncard').count() > 0, '이 선택은 다음에 열어도 기억됨');
+      await p.click('#neisOnlyRev'); ok(await p.locator('#neisBody .ncard').count() === 0, '[검토한 문장만 보기]로 되돌림');
+      await p.locator('#neisUnrev button', { hasText: '미검토 문장 보러 가기' }).click(); await p.waitForSelector('#v-result:not([hidden])'); await t.idle();
       ok(await p.locator('#resFilters label', { hasText: '미검토만' }).locator('input').isChecked(), '[미검토 문장 보러 가기] → 결과 검토 화면이 미검토만으로 열림');
+      // [1.3] 다 읽은 뒤 한 번에 검토 표시 — 확인할 표시가 붙은 문장은 빠짐
+      cs = await cards(); const cleanN = cs.filter(c => !c.tags.length).length, flagged = cs.length - cleanN;
+      ok(cleanN >= 6 && flagged >= 1 && new RegExp(`표시가 없는 ${cleanN}건을 한 번에[\\s\\S]*${flagged}건은 하나씩`).test(await p.locator('#rvBulk').innerText()), `목록 아래에 "표시 없는 ${cleanN}건 한 번에 검토함" · 표시 붙은 ${flagged}건은 하나씩`, (await p.locator('#rvBulk').innerText()).slice(0, 140));
+      const nDlg = t.dialogs.length; await p.locator('#rvBulk button').click(); await p.waitForFunction(n => document.getElementById('rvCount').innerText === `검토 ${n}/12`, cleanN, { timeout: 8000 }).catch(() => {});
+      ok(t.dialogs.slice(nDlg).some(d => /모두 읽어 보셨나요/.test(d)) && await p.locator('#rvCount').innerText() === `검토 ${cleanN}/12`, '읽었는지 한 번 묻고, 한 번에 검토함으로 표시', await p.locator('#rvCount').innerText());
+      cs = await cards(); ok(cs.length === flagged && cs.every(c => c.tags.length) && !(await p.locator('#rvBulk').count()), '확인할 표시가 붙은 문장만 미검토로 남음 (한꺼번에 표시되지 않음)', cs.map(c => c.who + ':' + c.tags.join()));
+      ok(f.grid('교과평가결과', 20, 9).slice(3).filter(r => /^검토 -?\d+$/.test(r[8])).length === cleanN, '시트 I열에도 그만큼 저장됨');
+      await t.go('neis');
+      ok(new RegExp(`"검토함" 표시를 한 문장 ${cleanN}건만[\\s\\S]*검토하지 않은 ${flagged}건`).test(await p.locator('#neisUnrev').innerText()) && await p.evaluate(() => neisItems().filter(x => x.rev).length) === cleanN && !(await p.locator('#neisBody .ncard .tag', { hasText: '미검토' }).count()), `NEIS 입력 화면에는 검토한 ${cleanN}건만 올라감`, (await p.locator('#neisUnrev').innerText()).slice(0, 100));
       ok(!t.errs.length, '콘솔 오류 없음', t.errs); await t.close(); total += fails(); }
 
     { const { ok, fails } = makeChecker('홈·안내 문구');

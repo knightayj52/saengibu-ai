@@ -425,7 +425,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
         <ul>
           <li>카드 등록 없이 받은 키는 <b>무료</b>입니다. 대신 1분·하루에 만들 수 있는 양에 제한이 있어, 한 반 전체를 한 번에 만들면 시간이 걸리거나 중간에 멈출 수 있습니다(멈춘 곳부터 이어서 생성됩니다).</li>
           <li>키는 비밀번호처럼 다뤄 주세요. 다른 사람에게 보내거나 화면에 띄워 두지 마세요.</li>
-          <li>무료 키로 보낸 내용은 Google의 서비스 개선에 쓰일 수 있다고 안내되어 있습니다. 앱은 학생 이름을 보내지 않지만, 특성 메모에 이름·민감한 내용을 적지 않는 것이 좋습니다. (<a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>)</li>
+          <li>무료 키로 보낸 내용은 Google의 서비스 개선에 쓰일 수 있다고 안내되어 있습니다. 앱은 학생 이름을 보내지 않으며, 특성·메모에 성과 이름을 붙여 쓴 명단의 이름(예: 김가람)과 "가람이는"처럼 부른 이름은 "이 학생"·"친구"로 바꿔 보냅니다. 다만 모든 경우를 가리지는 못하니 특성·메모에는 이름과 민감한 내용을 적지 않는 것이 좋습니다. (<a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>)</li>
         </ul>
       </details>
       <div id="keyImport" class="msg info" hidden>
@@ -450,6 +450,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
       <select id="fModel"></select>
       <input type="text" id="fModelCustom" hidden style="margin-top:8px" placeholder="모델 ID 직접 입력 (예: gemini-4.0-flash)" spellcheck="false">
       <p class="muted" style="margin:6px 0 0">종료된 모델이 설정돼 있으면 권장 모델로 자동 교체됩니다.</p>
+      <p class="muted" style="margin:6px 0 0">무료 키는 모델마다 하루에 쓸 수 있는 횟수가 다릅니다. 한 반 전체를 하루에 만들려면 횟수가 넉넉한 <b>flash-lite</b> 계열이 맞습니다 — 바꾸기 전에 아래 🧪 품질 테스트로 문장을 한 번 읽어 보세요. 한도에 걸리면 앱이 알려 주고, 완료한 문장은 그대로 남습니다.</p>
       <label class="f">API 요금제 <small>(호출 간격이 달라집니다)</small></label>
       <div class="opts c2">
         <label class="opt"><input type="radio" name="tier" value="무료"><b>무료</b><span>카드 등록 없이 발급한 키 · 간격을 넉넉히</span></label>
@@ -567,6 +568,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
     <div class="card" id="genRun" hidden>
       <p id="genMsg" style="font-weight:700;margin:0" role="status"></p>
       <p id="genMsg2" class="muted" style="margin:4px 0 0;min-height:1.4em"></p>
+      <div id="genAct"></div>
       <div id="genBarWrap" class="bar" hidden><div id="genBar"></div></div>
       <div id="genLog"></div>
     </div>
@@ -651,7 +653,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 
 /* ───────── 1. 앱 설정 ───────── */
 const CONFIG = {
-  VERSION: 'web 1.2',
+  VERSION: 'web 1.3',
   CLIENT_ID: '522445423766-m3cop5vh489598e0hkefumd0r202tncp.apps.googleusercontent.com',
   PICKER_KEY: 'AIzaSyDuMaSWfi7yfybCUJnUvghOcirBA5JzXoE',
   APP_ID: '522445423766',                                   // Cloud 프로젝트 번호 (Picker가 고른 파일에 drive.file 권한을 붙이는 데 필요)
@@ -3266,14 +3268,10 @@ function _getCallInterval(ss) {
   if (_getApiTier(ss) === '유료') return 1000;
 
   const model = _getGeminiModel(ss);
-  // gemini-2.5-flash-lite: RPM 15 → 60/15=4초, 안전마진 +0.5초 = 4500ms
-  if (model.indexOf('flash-lite') !== -1) return 4500;
-  // gemini-2.5-flash: RPM 10 → 60/10=6초, 안전마진 +1초 = 7000ms
-  if (model.indexOf('flash') !== -1) return 7000;
-  // gemini-2.5-pro: RPM 5 → 60/5=12초, 안전마진 +1초 = 13000ms
-  if (model.indexOf('pro') !== -1) return 13000;
-  // 알 수 없는 모델은 보수적으로 7초
-  return 7000;
+  // 기본 간격(v9): flash-lite 4.5초 · flash 7초 · pro 13초 · 알 수 없는 모델 7초
+  const base = model.indexOf('flash-lite') !== -1 ? 4500 : model.indexOf('flash') !== -1 ? 7000 : model.indexOf('pro') !== -1 ? 13000 : 7000;
+  const q = quotaOf(model);                       // [1.3] 분당 한도에 걸린 적이 있으면 그 한도에 맞춰 간격을 넓힘
+  return q.min ? Math.max(base, Math.min(30000, Math.ceil(60000 / q.min) + 500)) : q.slow ? Math.round(base * 1.8) : base;
 }
 function _getSelectionGuide(itemCount, kind) {
   const form = kind === 'activity' && itemCount >= 3 ? '- 문장 형태 규칙(내용이 아니라 형태만 참고): "○○교육에서는 A함. △△활동에서는 B함. □□시간에는 C함."처럼 활동마다 한 문장씩 쓰는 것은 금지. "A하고 B하는 등 학급의 약속을 실천함. ○○에서는 C하는 모습을 보임."처럼 성격이 같은 활동 2~3개를 한 문장에 묶고, 활동 이름은 전체 활동 수의 절반 이하만 쓸 것. 묶을 때도 입력에 없는 공통점(태도·성장)을 만들지 말고, 입력의 행동들을 나란히 둘 것.\n' : '';
@@ -3571,6 +3569,40 @@ function countUsage() {                          // ⚙️설정 C21(날짜)·C2
   GEN.usage.count++;
   if (State.sheet) { Saver.put(a1('SETTINGS', 'C21'), t); Saver.put(a1('SETTINGS', 'C22'), GEN.usage.count); }
 }
+/* ── [1.3] 무료 키 한도 ──
+   Google은 키의 사용 횟수를 모델마다 분당·하루 단위로 제한한다(하루 한도는 태평양 시간 자정에 다시 채워짐). 수치는 예고 없이 바뀌므로 앱에 적어 두지 않고,
+   한도에 걸렸을 때 Google이 돌려준 응답(QuotaFailure)에서 "하루/분당"과 한도 값을 읽어 쓴다. 적어 둔 값은 안내와 호출 간격에만 쓰고, 호출을 막지는 않는다. */
+const LITE_MODEL = 'gemini-3.5-flash-lite';
+const isLite = m => /flash-lite/.test(m || '');
+const QUOTA = { all: () => { try { return JSON.parse(LS.get('quota') || '{}') || {}; } catch (e) { return {}; } }, save: q => LS.set('quota', JSON.stringify(q)) };
+function quotaInfo(body) {
+  const out = { daily: false, limit: 0, perMin: 0, retrySec: 0 };
+  (((body || {}).error || {}).details || []).forEach(d => {
+    (d.violations || []).forEach(v => { const id = S(v.quotaId) + ' ' + S(v.quotaMetric), num = parseInt(v.quotaValue, 10) || 0, req = /request/i.test(id);
+      if (/PerDay/i.test(id)) { out.daily = true; if (req && num) out.limit = num; } else if (/PerMinute/i.test(id) && req && num) out.perMin = num; });
+    if (d.retryDelay) out.retrySec = Math.ceil(parseFloat(d.retryDelay)) || 0;
+  });
+  return out;
+}
+function quotaResetAt(from) {                    // 하루 한도가 다시 채워지는 때 = 태평양 시간 자정 (한국 시간 오후 4~5시)
+  try {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour12: false, hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date(from));
+    const g = k => Number((p.find(x => x.type === k) || {}).value) || 0;
+    return from + (86400 - ((g('hour') % 24) * 3600 + g('minute') * 60 + g('second'))) * 1000;
+  } catch (e) { return from + 86400000; }
+}
+function quotaResetText(at) {
+  const d = new Date(at), same = d.toDateString() === new Date().toDateString(), h = d.getHours(), m = d.getMinutes();
+  return `${same ? '오늘' : '내일'} ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시${m ? ' ' + m + '분' : ''}쯤`;
+}
+function noteQuota(model, q) {
+  const all = QUOTA.all(), m = all[model] = all[model] || {};
+  if (q.daily) { m.outUntil = quotaResetAt(Date.now()); if (q.limit) m.day = q.limit; }
+  else if (q.perMin) m.min = q.perMin; else m.slowAt = Date.now();
+  QUOTA.save(all);
+}
+function quotaOf(model) { const m = QUOTA.all()[model] || {}; return { day: m.day || 0, min: m.min || 0, out: (m.outUntil || 0) > Date.now() ? m.outUntil : 0, slow: Date.now() - (m.slowAt || 0) < 6 * 3600000 }; }
+const dailyMsg = (model, limit, until) => `${_getApiTier() === '유료' ? '오늘 사용 한도를' : '오늘 쓸 수 있는 무료 횟수를'} 모두 썼습니다 (${model}${limit ? ' · 하루 ' + limit + '회' : ''}) — ${quotaResetText(until)} 다시 채워집니다.`;
 async function geminiOnce(prompt, tempOverride, options = {}) {
   const apiKey = options.apiKey ?? (LS.get('geminiKey') || ''), model = options.model || _getGeminiModel();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -3587,8 +3619,11 @@ async function geminiOnce(prompt, tempOverride, options = {}) {
     }
     if (code !== 200) {
       const rate = code === 429 || /quota|rate limit/i.test(raw), over = code === 503 || /high demand|overload/i.test(raw);
-      const error = code === 404 ? `모델(${model})을 찾을 수 없습니다 — 종료된 모델이거나 이름이 틀렸습니다. ⚙️ 설정에서 다른 모델을 선택하세요.` : geminiErrorKo(withStatus(new Error(raw || 'HTTP ' + code), code));
-      return { success: false, error, rate, over };
+      let error = code === 404 ? `모델(${model})을 찾을 수 없습니다 — 종료된 모델이거나 이름이 틀렸습니다. ⚙️ 설정에서 다른 모델을 선택하세요.` : geminiErrorKo(withStatus(new Error(raw || 'HTTP ' + code), code));
+      if (!rate) return { success: false, error, rate, over };
+      const q = quotaInfo(body); noteQuota(model, q);        // [1.3] 하루 한도인지 분당 한도인지 Google의 응답에서 읽음
+      if (q.daily) error = dailyMsg(model, q.limit, quotaOf(model).out || quotaResetAt(Date.now()));
+      return { success: false, error, rate, over, daily: q.daily, limit: q.limit, retrySec: q.retrySec, model };
     }
     if (!body.candidates || body.candidates.length === 0) {
       const br = body.promptFeedback && body.promptFeedback.blockReason ? body.promptFeedback.blockReason : '';
@@ -3599,6 +3634,7 @@ async function geminiOnce(prompt, tempOverride, options = {}) {
     const text = ((cand.content && cand.content.parts) || []).filter(p => !p.thought).map(p => p.text || '').join('').trim();   // [1.1] 여러 조각으로 온 답은 모두 이어 붙임
     if (!text) return { success: false, error: `AI가 빈 응답을 반환함 (종료 사유: ${why || '알 수 없음'}) — 다시 시도해주세요.` };
     if (!options.noUsageWrite) countUsage();
+    { const all = QUOTA.all(); if (all[model] && all[model].outUntil) { delete all[model].outUntil; QUOTA.save(all); } }   // 다시 되면 "오늘 한도 소진" 표시를 지움
     // [1.1] 중간에 잘리거나 끝까지 쓰지 못한 답은 결과로 쓰지 않음 (예전에는 잘림 경고문이 생기부 문장에 섞여 저장됐음)
     if (why === 'MAX_TOKENS') return { success: false, error: 'AI 응답이 중간에 잘림 — 다시 생성해 주세요.', cut: true };
     if (why && why !== 'STOP') return { success: false, error: `AI가 답을 끝까지 쓰지 못함 (종료 사유: ${why}) — 다시 생성해 주세요.`, cut: true };
@@ -3609,14 +3645,17 @@ async function geminiOnce(prompt, tempOverride, options = {}) {
 // 한도(429)·혼잡(503)이면 기다렸다 재시도 — 대기 시간은 v9와 동일
 async function geminiRetry(prompt, maxRetries, tempOverride) {
   maxRetries = maxRetries || 5;
+  const isPaid = _getApiTier() === '유료';
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     const result = await geminiOnce(prompt, tempOverride);
     if (result.success) return result;
-    if ((result.rate || result.over) && attempt < maxRetries && !GEN.stop) {
-      const isPaid = _getApiTier() === '유료';
-      const waitSec = result.rate ? (isPaid ? attempt * 5 : 35 + (attempt - 1) * 15) : attempt * (isPaid ? 5 : 12);
-      await genPause(waitSec, s => `${result.rate ? 'API 한도 도달' : 'AI 서버 혼잡'} (시도 ${attempt}/${maxRetries}) — ${s}초 뒤 자동 재시도`);
-    } else return result;
+    if (result.daily) return result;                            // [1.3] 하루 한도는 기다려도 풀리지 않음 — 바로 돌려줌
+    // [1.3] 무료 키의 분당 한도는 1분이면 풀린다. 두 번(합쳐 1분 넘게) 기다려도 그대로면 하루 한도로 보고 더 기다리지 않음
+    const tries = result.rate && !isPaid ? Math.min(maxRetries, 3) : maxRetries;
+    if ((result.rate || result.over) && attempt < tries && !GEN.stop) {
+      const waitSec = result.rate ? (isPaid ? attempt * 5 : attempt === 1 && result.retrySec ? Math.min(Math.max(result.retrySec + 3, 10), 90) : 35 + (attempt - 1) * 15) : attempt * (isPaid ? 5 : 12);
+      await genPause(waitSec, s => `${result.rate ? 'API 한도 도달' : 'AI 서버 혼잡'} (시도 ${attempt}/${tries}) — ${s}초 뒤 자동 재시도`);
+    } else { if (result.rate && !isPaid && attempt >= tries && !GEN.stop) { result.stuck = true; result.error = `기다려도 사용 한도가 풀리지 않습니다 (${result.model || _getGeminiModel()}) — 오늘 쓸 수 있는 무료 횟수를 모두 쓴 것으로 보입니다.`; } return result; }
   }
   return { success: false, error: '여러 번 재시도했지만 API 한도로 실패 — 잠시 후 다시 실행하면 이어서 생성됩니다.' };
 }
@@ -3788,7 +3827,48 @@ ${JSON.stringify(facts)}
 [개인 관찰 원본]
 ${job.trait||'없음'}`;
 }
+/* ── [1.3] 이름 가리기 ──
+   특성·메모에 적힌 명단의 이름은 AI(Google)로 보내기 전에 바꾼다: 그 학생 자신은 "이 학생", 다른 학생은 "친구". 뒤에 붙은 조사는 받침에 맞게 고친다.
+   가리는 것: 성과 이름을 붙여 쓴 이름(김가람), 받침으로 끝나는 이름에 "이"를 붙여 부른 꼴(가람이는·가람이가…).
+   가리지 않는 것: "나래는"처럼 받침 없는 이름만 쓴 경우 — 보통 낱말(바다를·지우는)과 구별할 수 없어 사실을 바꿔 버릴 수 있기 때문. 시트의 원문은 바꾸지 않는다. */
+const SURNAME2 = ['남궁', '황보', '제갈', '선우', '독고', '사공', '서문', '동방'];
+const givenOf = nm => nm.length >= 4 && SURNAME2.indexOf(nm.slice(0, 2)) !== -1 ? nm.slice(2) : nm.slice(1);
+const endsJong = w => { const c = S(w).slice(-1).charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 && c % 28 > 0; };
+const JOSA_CLS = [['이랑', '랑'], ['으로', '로'], ['은', '는'], ['이', '가'], ['을', '를'], ['과', '와']];
+const JOSA_END = /^(?:[\s,.!?·)\]]|$)/;
+function swapJosa(rest, hadJong, wantJong) {
+  for (const [a, b] of JOSA_CLS) { const cur = hadJong ? a : b; if (rest.startsWith(cur) && JOSA_END.test(rest.slice(cur.length))) return (wantJong ? a : b) + rest.slice(cur.length); }
+  return rest;
+}
+function maskNames(text, self, names) {
+  let t = S(text); if (!t.trim() || !names || !names.length) return t;
+  const replOf = nm => nm === self ? '이 학생' : '친구';
+  names.slice().sort((a, b) => b.length - a.length).forEach(nm => {
+    if (t.indexOf(nm) === -1) return;
+    const repl = replOf(nm), want = endsJong(repl);
+    t = t.split(nm).map((seg, i) => { if (i === 0) return seg; let had = endsJong(nm);
+      if (had && /^이(?:는|가|와|를|의|도|에게|한테|랑|네)(?:[\s,.!?·)\]]|$)/.test(seg)) { seg = seg.slice(1); had = false; }      // "김가람이는" → 부르는 말 "이"를 뗌
+      return repl + swapJosa(seg, had, want); }).join('');
+  });
+  const selfGiven = self ? givenOf(self) : '';
+  uniq(names.map(givenOf)).filter(g => g.length >= 2 && endsJong(g)).sort((a, b) => b.length - a.length).forEach(g => {
+    if (t.indexOf(g + '이') === -1) return;
+    const repl = g === selfGiven ? '이 학생' : '친구', want = endsJong(repl);
+    t = t.replace(new RegExp('(^|[^가-힣])' + g.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '이(는|가|와|를|의|도|에게|한테|랑|네)(?=[\\s,.!?·)\\]]|$)', 'g'),
+      (m, pre, js) => pre + repl + (({ 는: ['은', '는'], 가: ['이', '가'], 와: ['과', '와'], 를: ['을', '를'], 랑: ['이랑', '랑'] })[js] || [js, js])[want ? 0 : 1]);
+  });
+  return t;
+}
+function maskJob(job) {
+  const names = fullNames(); if (!job || !names.length) return job;
+  const self = S(job.name).replace(/[A-Za-z0-9]+$/, '').trim(), mk = v => v ? maskNames(v, self, names) : v;
+  const j = Object.assign({}, job, { trait: mk(job.trait) });
+  if (job.items) j.items = job.items.map(it => Object.assign({}, it, { memo: mk(it.memo), lesson: mk(it.lesson) }));
+  if (job.acts) j.acts = job.acts.map(a => Object.assign({}, a, { memo: mk(a.memo), actContent: mk(a.actContent) }));
+  return j;
+}
 function buildPrompt(job, basePrompt, settings = State.settings) {
+  job = maskJob(job);                               // [1.3] 메모·특성 속 학생 이름은 가려서 보냄 (결과 시트에 남기는 체크 기록은 원문 그대로)
   const b = buildPromptV9(job, basePrompt, settings);
   b.evidence = evidencePolicy(job);
   b.prompt = applyClosing(applyLevelGuard(b.prompt, job), job.kind, settings.closing) + '\n\n' + b.evidence;
@@ -3889,7 +3969,7 @@ async function runGeneration(scope) {
   if (GEN.running) return;
   const kind = scope.kind, K = CHK[kind];
   if (!LS.get('geminiKey')) { toast('먼저 ⚙️ 설정에서 Gemini API 키를 입력해 주세요.', 5000); return; }
-  GEN.running = true; GEN.stop = false; GEN.log = []; GEN.pos = 0; GEN.total = 0; GEN.msg = '준비 중…'; GEN.msg2 = ''; GEN.kindRun = kind;
+  GEN.running = true; GEN.stop = false; GEN.log = []; GEN.pos = 0; GEN.total = 0; GEN.msg = '준비 중…'; GEN.msg2 = ''; GEN.kindRun = kind; GEN.daily = null; GEN.lastScope = scope;
   SS.set('genResume', JSON.stringify(scope));              // 로그인 갱신으로 끊기면 돌아와서 이어 생성
   let wake = null; try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
   paintRun();
@@ -3911,22 +3991,24 @@ async function runGeneration(scope) {
     const del = State.results[kind].filter(r => (!scope.names || scope.names.indexOf(r.name) !== -1) && (kind !== 'subject' || !scope.subject || r.group === scope.subject) && r.status !== DONE).map(r => r.row);
     if (del.length) await sendBatch(runs(del).reverse().map(([a, b]) => ({ deleteDimension: { range: { sheetId: resId, dimension: 'ROWS', startIndex: a - 1, endIndex: b } } })));
     GEN.total = todo.length; GEN.skipped = jobs.length - todo.length; GEN.volunteer = skippedVolunteer;
-    const interval = _getCallInterval(); let fails = 0, rateFails = 0, halt = '';
+    let fails = 0, rateFails = 0, halt = '';
     for (let i = 0; i < todo.length && !GEN.stop; i++) {
       if (Auth.exp - Date.now() < 3 * 60000) { GEN.msg = '로그인을 갱신하고 이어서 생성합니다…'; paintRun(); await Saver.drain(); Auth.begin(true); return; }
       const job = todo[i]; GEN.pos = i + 1; GEN.msg = `${job.name}${job.group ? ' · ' + job.group : ''} 생성 중…`; GEN.msg2 = ''; paintRun();
       const bp = buildPrompt(job, State.basePrompt);
       const out = await generateWithLengthControl(bp.prompt, bp.lenSpec.minByte, bp.lenSpec.maxByte, bp.lenSpec.targetChars, bp.guard, {spec:bp.lenSpec,evidence:bp.evidence});
       if (!out.success && GEN.stop) break;                       // 중지로 끊긴 것은 오류로 기록하지 않음
+      if (!out.success && (out.daily || out.stuck)) { halt = out.error; GEN.daily = { model: out.model || _getGeminiModel(), sure: !!out.daily }; GEN.pos = i; break; }   // [1.3] 하루 한도 — 오류 행을 남기지 않고 멈춤 (남은 항목은 다음에 이어서)
       await sendBatch([{ appendCells: { sheetId: resId, rows: [{ values: resultRow(job, out) }], fields: 'userEnteredValue,userEnteredFormat,dataValidation' } }]);
       GEN.log.unshift({ name: job.name, group: job.group, ok: out.success, text: out.success ? out.text : out.error, byte: out.success ? _getByteSize(out.text) : 0, adjusted: out.adjusted, levelWords: out.levelWords || [] });
       GEN.msg2 = ''; paintRun();
       fails = out.success ? 0 : fails + 1; rateFails = out.success ? 0 : out.rate ? rateFails + 1 : 0;
       if ((fails >= 3 || rateFails >= 2) && i < todo.length - 1) { halt = out.error; break; }   // [1.1] 같은 이유로 계속 실패하면 멈춤 — 완료분은 저장돼 있고, 다시 시작하면 남은 것부터 이어감
-      if (i < todo.length - 1 && !GEN.stop) await GEN.wait(interval);
+      if (i < todo.length - 1 && !GEN.stop) await GEN.wait(_getCallInterval());
     }
     const ok = GEN.log.filter(x => x.ok).length, bad = GEN.log.length - ok;
-    GEN.msg = (halt ? `⚠ 연속으로 실패해 멈췄습니다 — ${halt} 원인을 해결한 뒤 [생성 시작]을 누르면 남은 항목부터 이어집니다. ` : GEN.stop ? '중지했습니다. ' : '생성을 마쳤습니다. ') + `새로 생성 ${ok}건` + (bad ? ` · 오류 ${bad}건` : '') + (GEN.skipped ? ` · 이미 완료(건너뜀) ${GEN.skipped}건` : '')
+    GEN.msg = (GEN.daily ? `⚠ ${halt} 남은 ${GEN.total - GEN.log.length}건은 만들지 않고 멈췄습니다(완료한 문장은 저장돼 있습니다). `
+      : halt ? `⚠ 연속으로 실패해 멈췄습니다 — ${halt} 원인을 해결한 뒤 [생성 시작]을 누르면 남은 항목부터 이어집니다. ` : GEN.stop ? '중지했습니다. ' : '생성을 마쳤습니다. ') + `새로 생성 ${ok}건` + (bad ? ` · 오류 ${bad}건` : '') + (GEN.skipped ? ` · 이미 완료(건너뜀) ${GEN.skipped}건` : '')
       + (GEN.volunteer ? ` · 봉사활동 체크 ${GEN.volunteer}건은 생성 대상이 아니라 제외` : '') + (GEN.stop && GEN.pos < GEN.total ? ' — 다시 [생성 시작]을 누르면 남은 항목부터 이어집니다.' : '');
   } catch (e) {
     if (e.status === 401) return;                                 // 로그인 갱신 화면으로 넘어가는 중
@@ -3938,6 +4020,17 @@ async function runGeneration(scope) {
   try { await Saver.drain(); await loadResults(); } catch (e) {}
   if (GEN.log.some(x => x.ok)) State.simShown = true;     // [1.2] 생성이 끝나면 유사도 검사를 따로 누르지 않아도 보여 줌
   if (State.view === 'gen') renderGen(); else paintRun();
+}
+
+// [1.3] 무료 횟수가 넉넉한 가벼운 모델로 바꿈 (설정 시트에도 저장). again = 멈춘 생성을 이어서 시작
+async function continueWithLite(again) {
+  if (GEN.running) return;
+  try { busy('모델을 바꾸는 중…'); await saveSettingsToSheet(Object.assign({}, State.settings, { model: LITE_MODEL })); State.settings.model = LITE_MODEL; busy(''); }
+  catch (e) { busy(''); if (e.status !== 401) toast('모델을 바꾸지 못했습니다 — ' + e.message, 6000); return; }
+  toast(`AI 모델을 ${LITE_MODEL}로 바꿨습니다. ⚙️ 설정에서 되돌릴 수 있습니다.`, 6000);
+  const scope = GEN.lastScope; GEN.daily = null;
+  if (again && scope) { GEN.msg = ''; State.simShown = false; runGeneration(scope); }
+  if (State.view === 'gen') renderGen();
 }
 
 /* ── 유사도 검사 (v9 showSimilarityReport: 같은 과목·영역 안에서 단어 겹침 50% 이상) ── */
@@ -3963,6 +4056,12 @@ function renderGen() {
   ready.append(`모델 ${_getGeminiModel()} (${s.tier}) · 분량 ${s.length} · ${s.level} · 마무리 문장: ${closingText(s.closing)} · 오늘 AI 호출 ${GEN.usage.count}회 `);
   if (!hasKey) ready.append(el('b', { text: '— Gemini API 키가 없습니다. ' }), el('button', { class: 'btn sm', type: 'button', text: '⚙️ 설정으로', onclick: () => show('settings') }));
   ready.className = 'msg ' + (hasKey ? 'info' : 'err');
+  const mdl = _getGeminiModel(), quota = quotaOf(mdl);
+  if (hasKey && s.tier !== '유료') {                // [1.3] 무료 키: 모델마다 하루 횟수가 다름
+    const swap = () => el('button', { class: 'btn sm', type: 'button', text: '가벼운 모델로 바꾸기', style: 'margin-left:6px', disabled: GEN.running, onclick: () => continueWithLite(false) });
+    if (quota.out) ready.append(el('br'), el('b', { text: `이 모델은 오늘 무료 횟수를 모두 썼습니다` }), ` — ${quotaResetText(quota.out)} 다시 채워집니다. `, isLite(mdl) || GEN.daily ? '' : swap());
+    else if (!isLite(mdl)) ready.append(el('br'), `무료 키는 모델마다 하루에 쓸 수 있는 횟수가 다릅니다${quota.day ? ` (이 모델은 하루 ${quota.day}회)` : ''}. 한도에 걸리면 완료한 문장은 저장한 채 멈추며, 그때 횟수가 넉넉한 가벼운 모델로 바꿔 이어 만들 수 있습니다. `, quota.day ? swap() : '');   // 한도를 실제로 겪기 전에는 바꾸라고 권하지 않음
+  }
   const tabs = $('genTabs'); tabs.textContent = '';
   KINDS.forEach(k => tabs.append(el('button', { type: 'button', class: GEN.kind === k ? 'on' : '', disabled: GEN.running, onclick: () => { GEN.kind = k; renderGen(); } }, [CHK[k].label])));
   const opts = $('genOpts'), sum = $('genSummary'), kind = GEN.kind; opts.textContent = ''; sum.textContent = '';
@@ -3990,7 +4089,8 @@ function renderGen() {
   const jobs = collectJobs(kind, scope.names, scope.subject).jobs, todo = jobs.filter(j => !done.has(j.key)).length;
   const perCall = Math.ceil(_getCallInterval() / 1000) + 4, sec = todo * perCall;
   sum.textContent = !jobs.length ? (scope.names && !scope.names.length ? '학생을 선택해 주세요.' : '체크된 항목이 없습니다.')
-    : `대상 ${jobs.length}건 중 이미 완료 ${jobs.length - todo}건 → 이번에 생성 ${todo}건` + (todo ? ` · 예상 ${sec >= 60 ? '약 ' + Math.floor(sec / 60) + '분 ' + (sec % 60) + '초' : '약 ' + sec + '초'}` : '');
+    : `대상 ${jobs.length}건 중 이미 완료 ${jobs.length - todo}건 → 이번에 생성 ${todo}건` + (todo ? ` · 예상 ${sec >= 60 ? '약 ' + Math.floor(sec / 60) + '분 ' + (sec % 60) + '초' : '약 ' + sec + '초'}` : '')
+      + (todo && s.tier !== '유료' && quota.day && todo > quota.day ? ` · ⚠ 이 모델의 하루 무료 횟수(${quota.day}회)보다 많아 중간에 멈춥니다` : '');
   $('btnGenStart').disabled = !todo || !hasKey;
 }
 function paintRun() {
@@ -3999,6 +4099,13 @@ function paintRun() {
   if (box.hidden) return;
   $('genMsg').textContent = GEN.msg + (GEN.running && GEN.total ? `  (${GEN.pos}/${GEN.total})` : '');
   $('genMsg2').textContent = GEN.msg2 || '';
+  const act = $('genAct'); act.textContent = '';
+  if (!GEN.running && GEN.daily) {                 // [1.3] 하루 한도에 걸려 멈춘 뒤
+    if (!isLite(GEN.daily.model)) act.append(el('div', { class: 'msg info', style: 'margin:10px 0 0' }, [
+      el('p', { style: 'margin:0 0 8px', text: `가벼운 모델(${LITE_MODEL})은 하루에 쓸 수 있는 횟수가 훨씬 넉넉해, 지금 바로 이어서 만들 수 있습니다. 문장의 결이 조금 다를 수 있으니 처음 몇 건을 읽어 보세요. 모델은 ⚙️ 설정에서 언제든 되돌릴 수 있습니다.` }),
+      el('button', { class: 'btn', type: 'button', id: 'btnLite', text: '가벼운 모델로 바꿔 이어서 생성', onclick: () => continueWithLite(true) })]));
+    else act.append(el('p', { class: 'muted', style: 'margin:8px 0 0', text: '한도가 다시 채워진 뒤 [생성 시작]을 누르면 남은 항목부터 이어집니다. 기다리지 않으려면 결제 계정을 연결한 키를 넣고 ⚙️ 설정에서 요금제를 "유료"로 바꾸는 방법이 있습니다.' }));
+  }
   const done = GEN.log.length; $('genBar').style.width = (GEN.total ? Math.round(done / GEN.total * 100) : 0) + '%';
   $('genBarWrap').hidden = !GEN.total;
   const list = $('genLog');
@@ -4075,6 +4182,8 @@ function finalCheck(text, names) {
   if (sents.some(s => { const h = _hg(s.replace(/[.!?"'”’)\]]+$/, '').slice(-1)); return !h || (h.jong !== 16 && h.jong !== 10); })) out.push('명사형(~함·~음)으로 끝나지 않은 문장');
   const norm = sents.map(s => s.replace(/[.!?\s]/g, '')); if (norm.some((s, i) => s.length > 8 && norm.indexOf(s) !== i)) out.push('같은 문장 반복');
   if (/([가-힣]{2,})\s+\1(?=[\s.,])/.test(t)) out.push('같은 낱말이 이어짐');
+  { const ends = {}; sents.forEach(s => { const w = s.replace(/[.!?"'”’)\]]+$/, '').trim().split(/\s+/).pop(); if (w) ends[w] = (ends[w] || 0) + 1; });      // [1.3] 실제 생성 글 78개에서는 한 글에 같은 끝맺음이 2번까지만 나옴
+    const w = Object.keys(ends).find(k => ends[k] >= 3); if (w) out.push(`같은 끝맺음 ${ends[w]}번: ~${w}`); }
   let m = FC_ODD.exec(t); if (m) out.push('어색한 낱말: ' + (m[1] || m[0]));
   if (/(를를|을를|를을|은는|는은|에에|에서에서|으로으로)(?=\s)/.test(t)) out.push('조사가 겹침');
   if (/\s{2,}|\s[.,]|[.,]{2,}|,\./.test(t)) out.push('띄어쓰기·문장부호');
@@ -4151,6 +4260,16 @@ async function setReview(kind, r, mode) {
   const v = mode ? mode + ' ' + strHash(r.text) : '';
   await sendBatch([revCell(kind, r, v)]); r.rev = v;
 }
+// [1.3] 여러 문장을 한 번에 검토함으로 — 행이 그대로인지 한 번에 확인한 뒤 한 번에 씀
+async function setReviewMany(kind, rows) {
+  if (!rows.length) return;
+  await ensureExtraCols(kind);
+  const last = Math.max.apply(null, rows.map(r => r.row));
+  const got = await gfetch(`${SHEETS_API}/${encodeURIComponent(State.sheet.id)}/values/${encodeURIComponent(a1(CHK[kind].result, 'A4:B' + last))}?valueRenderOption=UNFORMATTED_VALUE`), vals = got.values || [];
+  if (rows.some(r => { const v = vals[r.row - 4] || []; return S(v[0]).trim() !== r.name || (kind !== 'behavior' && S(v[1]).trim() !== r.group); })) throw new Error('결과 시트의 행이 바뀌었습니다. 화면을 새로 읽은 뒤 다시 시도해 주세요.');
+  const set = rows.map(r => [r, '검토 ' + strHash(r.text)]);
+  await sendBatch(set.map(([r, v]) => revCell(kind, r, v))); set.forEach(([r, v]) => { r.rev = v; });
+}
 const revCountText = kind => { const rows = (State.results[kind] || []).filter(r => r.name && r.status === DONE && r.text); return `검토 ${rows.filter(reviewOf).length}/${rows.length}`; };
 // 한 건 재생성 — 지금의 체크로 새 문장을 만들어 같은 행에 덮어씀. 실패하면 기존 문장은 그대로 둠
 async function regenOne(kind, r, job) {
@@ -4159,7 +4278,7 @@ async function regenOne(kind, r, job) {
   GEN.stop = false; GEN.kindRun = kind;
   const bp = buildPrompt(job, State.basePrompt);
   const out = await generateWithLengthControl(bp.prompt, bp.lenSpec.minByte, bp.lenSpec.maxByte, bp.lenSpec.targetChars, bp.guard, {spec:bp.lenSpec,evidence:bp.evidence});
-  if (!out.success) throw new Error(out.error);
+  if (!out.success) throw Object.assign(new Error(out.error + ((out.daily || out.stuck) && !isLite(_getGeminiModel()) ? ' [AI 문장 생성] 화면에서 가벼운 모델로 바꿀 수 있습니다.' : '')), { daily: !!(out.daily || out.stuck) });
   if (out.levelWords && out.levelWords.length) toast('체크한 수준보다 높게 읽힐 수 있는 표현이 남았습니다: ' + out.levelWords.join(', ') + ' — 확인해 주세요.', 8000);
   await verifyRow(kind, r);
   await sendBatch([{ updateCells: { start: { sheetId: State.sheet.map[CHK[kind].result].sheetId, rowIndex: r.row - 1, columnIndex: 0 },
@@ -4216,6 +4335,15 @@ function renderResults() {
   if (missing) body.append(el('div', { class: 'msg info' }, [`체크는 했지만 아직 문장이 없는 항목이 ${missing}건 있습니다. `, el('button', { class: 'btn sm', type: 'button', text: '✨ 생성 화면으로', style: 'margin-left:6px', onclick: () => show('gen') })]));
   if (!shown.length) { body.append(el('p', { class: 'muted', text: all.length ? '조건에 맞는 결과가 없습니다.' : '아직 생성된 결과가 없습니다.' })); return; }
   shown.forEach(x => body.append(resultCard(kind, x.r, x.job, x.notes)));
+  // [1.3] 위 문장을 다 읽은 뒤 한 번에 검토 표시 — 확인할 표시가 붙은 문장은 빼고(하나씩 보도록), 고치던 문장도 뺌
+  const todoRev = shown.filter(x => x.r.status === DONE && !reviewOf(x.r)), clean = todoRev.filter(x => !x.notes.length && !(rvKey(x.r) in RV.draft));
+  if (clean.length >= 2 && !RV.running) body.append(el('div', { class: 'msg info', id: 'rvBulk', style: 'margin-top:14px' }, [
+    `위 문장을 모두 읽고 실제 관찰과 맞는지 확인했다면, 확인할 표시가 없는 ${clean.length}건을 한 번에 "검토함"으로 표시할 수 있습니다.` + (todoRev.length > clean.length ? ` 표시가 붙었거나 고치는 중인 ${todoRev.length - clean.length}건은 하나씩 확인해 주세요.` : '') + ' ',
+    el('button', { class: 'btn sm', type: 'button', text: `읽은 ${clean.length}건 모두 검토함으로 표시`, style: 'margin-left:6px', onclick: async e => {
+      if (!confirm(`${clean.length}건을 "검토함"으로 표시합니다.\n\n검토함 표시는 "교사가 읽고 실제 관찰과 맞다고 확인했다"는 기록입니다. 모두 읽어 보셨나요?`)) return;
+      e.target.disabled = true;
+      try { await setReviewMany(kind, clean.map(x => x.r)); toast(`${clean.length}건을 검토함으로 표시했습니다.`); renderResults(); }
+      catch (err) { e.target.disabled = false; if (err.status !== 401) toast('표시하지 못했습니다 — ' + err.message, 7000); } } })]));
 }
 function resultCard(kind, r, job, notes) {
   const key = rvKey(r), ok = r.status === DONE, busyNow = RV.busyKey === key;
@@ -4291,7 +4419,7 @@ async function regenMany(list) {
     RV.busyKey = rvKey(r); renderResults();
     const card = document.querySelector('.rcard.busy'); if (card) card.scrollIntoView({ block: 'nearest' });
     try { await regenOne(kind, r, job); okN++; delete RV.sel[rvKey(r)]; delete RV.draft[rvKey(r)]; }
-    catch (e) { if (e.status === 401) return; lastErr = e.message; if (RV.stopAsked) break; }
+    catch (e) { if (e.status === 401) return; lastErr = e.message; if (RV.stopAsked || e.daily) break; }
     RV.busyKey = '';
     if (i < list.length - 1 && !RV.stopAsked) { renderResults(); await GEN.wait(interval); }
   }
@@ -4325,14 +4453,24 @@ function neisCats(items) {          // NEIS 입력 순서: 교과(과목 가나�
   return subj.concat(act, others, items.some(x => x.kind === 'behavior') ? ['💬 행동특성 및 종합의견'] : []);
 }
 function renderNeis() {
-  const d = State.data, items = neisItems(), marks = neisMarks(), bar = $('neisBar'), body = $('neisBody'), cats = neisCats(items);
+  // [1.3] 기본은 "검토함" 표시를 한 문장만 — 화면의 목록과 확장 프로그램으로 보내는 대상 모두. 선택은 시트별로 이 브라우저에 기억
+  const d = State.data, everything = neisItems(), unrev = everything.filter(x => !x.rev).length, showAll = LS.get('neisAll_' + State.sheet.id) === '1';
+  const items = showAll ? everything : everything.filter(x => x.rev), marks = neisMarks(), bar = $('neisBar'), body = $('neisBody'), cats = neisCats(items);
+  const setAll = on => { if (on) LS.set('neisAll_' + State.sheet.id, '1'); else LS.del('neisAll_' + State.sheet.id); renderNeis(); };
+  const toReview = () => el('button', { class: 'btn sm', type: 'button', text: '미검토 문장 보러 가기', style: 'margin-left:6px', onclick: () => { RV.unrev = true; RV.only = false; show('result'); } });
+  const unrevBox = !unrev ? null : el('div', { class: 'msg info', id: 'neisUnrev' }, showAll
+    ? [`"검토함" 표시가 없는 문장 ${unrev}건도 함께 보입니다(카드에 "미검토" 표시). AI가 만든 초안이므로, 나이스에 옮기기 전에 실제 관찰과 맞는지 읽고 확인해 주세요. `, toReview(),
+       el('button', { class: 'btn line sm', type: 'button', id: 'neisOnlyRev', text: '검토한 문장만 보기', style: 'margin-left:6px', onclick: () => setAll(false) })]
+    : [`"검토함" 표시를 한 문장 ${items.length}건만 나이스로 옮길 목록에 넣었습니다. 아직 검토하지 않은 ${unrev}건은 빼 두었습니다 — AI가 만든 초안은 교사가 읽고 확인한 뒤에 옮기는 것이 원칙입니다. `, toReview(),
+       el('button', { class: 'btn line sm', type: 'button', id: 'neisShowAll', text: '검토하지 않은 문장도 보기', style: 'margin-left:6px', onclick: () => setAll(true) })]);
   bar.textContent = ''; body.textContent = '';
   const isDone = it => marks[it.key] === strHash(it.text);
   bar.append(el('div', { class: 'seg', role: 'group', 'aria-label': '보기 방식' }, [
     el('button', { type: 'button', class: NV.mode === 'student' ? 'on' : '', text: '👤 학생별', onclick: () => { NV.mode = 'student'; renderNeis(); } }),
     el('button', { type: 'button', class: NV.mode === 'cat' ? 'on' : '', onclick: () => { NV.mode = 'cat'; renderNeis(); } }, ['📚 과목·영역별 ', el('small', { text: 'NEIS 입력 화면 순서' })])]));
   if (typeof makeNeisTransferPanel === 'function') bar.append(makeNeisTransferPanel(items, cats));   // 결과 생성 전에도 설치 안내 표시
-  if (!items.length) { body.append(notice('아직 완료된 결과가 없습니다.', '✨ 생성 화면으로', () => show('gen'))); return; }
+  if (!everything.length) { body.append(notice('아직 완료된 결과가 없습니다.', '✨ 생성 화면으로', () => show('gen'))); return; }
+  if (!items.length) { body.append(unrevBox); return; }
   const names = d.list.map(s => s.name).filter(nm => items.some(x => x.name === nm)).concat(uniq(items.map(x => x.name)).filter(nm => !d.list.some(s => s.name === nm)));
   let shown;
   if (NV.mode === 'student') {
@@ -4351,9 +4489,8 @@ function renderNeis() {
     bar.append(chips);
     shown = items.filter(x => x.cat === NV.pick).sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));
   }
-  const total = items.filter(isDone).length, unrev = items.filter(x => !x.rev).length;
-  if (unrev) body.append(el('div', { class: 'msg info', id: 'neisUnrev' }, [`아직 "검토함" 표시가 없는 문장이 ${unrev}건 있습니다. AI가 만든 초안이므로, 나이스에 옮기기 전에 실제 관찰과 맞는지 읽고 확인해 주세요. `,
-    el('button', { class: 'btn sm', type: 'button', text: '미검토 문장 보러 가기', style: 'margin-left:6px', onclick: () => { RV.unrev = true; RV.only = false; show('result'); } })]));
+  const total = items.filter(isDone).length;
+  if (unrevBox) body.append(unrevBox);
   body.append(el('div', { class: 'toolbar' }, [el('span', { class: 'muted', text: `[복사]를 누른 뒤 NEIS 입력란에 Ctrl+V 하세요. 줄바꿈은 한 칸 띄어쓰기로 바뀝니다. · 전체 진행 ${total}/${items.length}` }),
     total ? el('button', { class: 'btn line sm', type: 'button', text: '복사 표시 모두 지우기', style: 'margin-left:auto', onclick: () => { if (confirm('"복사함" 표시를 모두 지울까요? (문장은 그대로입니다)')) { LS.del('neis_' + State.sheet.id); renderNeis(); } } }) : null]));
   shown.forEach(it => {
@@ -5194,7 +5331,7 @@ async function boot() {
 if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', boot);
 </script>
 <script src="neis-transfer.js?v=20261102-store-1"></script>
-<script src="quality-test.js?v=20261127-1"></script>
+<script src="quality-test.js?v=20261127-2"></script>
 <script src="guide-video.js"></script>
 </body>
 </html>

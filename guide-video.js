@@ -1,7 +1,7 @@
 /* © 2026 영쌤클래스 · 교육용으로 제작 · 무단 복제·재배포 금지 */
 /* 사용 설명 영상: [data-open-guide]가 붙은 단추를 누를 때만 열린다. 자동으로 뜨지 않는다. */
 (function(){'use strict';
-var G={"src": "intro/guide.mp4", "poster": "intro/guide-poster.jpg", "title": "생활기록부 AI 도우미", "color": "#6A4FC6", "duration": 220, "chapters": [[4.2, "준비", "시작하기"], [27.52, "1", "학생명단"], [47.48, "2", "항목 설정"], [73.09, "3", "관찰 체크"], [105.59, "4", "AI 문장 생성"], [128.15, "5", "결과 검토"], [159.67, "6", "NEIS 입력"]]},dlg=null,video=null;
+var G={"src": "intro/guide.mp4", "poster": "intro/guide-poster.jpg", "title": "생활기록부 AI 도우미", "color": "#6A4FC6", "duration": 256, "chapters": [[4.2, "준비", "시작하기"], [30.74, "1", "학생명단"], [50.7, "2", "항목 설정"], [82.39, "3", "관찰 체크"], [114.89, "4", "AI 문장 생성"], [138.29, "5", "결과 검토"], [187.64, "6", "NEIS 입력"]]},dlg=null,video=null;
 function css(){var s=document.createElement('style');s.textContent=
 '.gv-dlg{border:0;padding:0;border-radius:18px;width:min(980px,94vw);max-height:92vh;background:#fff;color:#1c2030;box-shadow:0 30px 80px -20px rgba(0,0,0,.5);overflow:auto;font-family:inherit}'+
 '.gv-dlg::backdrop{background:rgba(15,18,30,.6)}'+

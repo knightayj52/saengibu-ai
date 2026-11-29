@@ -12,7 +12,8 @@ node tests/app/reliability.test.cjs   # 신뢰성: 다른 학생 칸 저장·체
 node tests/app/review.test.cjs        # 결과 검토: 최종 점검 표시·검토 완료 표시·한꺼번에 검토 표시·검토한 문장만 NEIS로·화면 문구
 node tests/app/send.test.cjs          # AI로 보내는 것: 무료 키 한도(하루·분당) 대응·가벼운 모델로 이어 만들기·이름 가리기
 node tests/app/import.test.cjs        # 문서에서 가져오기: 기준안·평가지 → 수업 활동, 긴 문서 나눠 읽기, 여러 파일, 코드로 기존 항목 찾기 · 수업 장면을 학생마다 나누기
-node tests/app/postprocess.test.cjs   # 생성 문장 후처리(명사형 변환)·문체 검사·비정상 답 판별·이름 가리기·한도 응답 읽기
+node tests/app/style.test.cjs         # 문장 묶기(성취기준마다 한 문장씩 끊기는 글 잇기)·글 끝 마침표 선택
+node tests/app/postprocess.test.cjs   # 생성 문장 후처리(명사형 변환)·문체 검사·비정상 답 판별·이름 가리기·한도 응답 읽기·문장 잇기
 node tests/app/claude.test.cjs        # AI 선택: 설정에서 Claude로 바꾸기·Claude로 생성·크레딧 부족/키 오류/한도 대응·PDF·사진 변환
 node tests/neis-browser.test.cjs      # 나이스 입력 도우미(확장 프로그램)
 node tests/neis-security.test.cjs
@@ -22,7 +23,7 @@ node tests/neis-security.test.cjs
 
 ## index.html을 고친 뒤에는
 
-위 일곱 가지(`flow`, `reliability`, `review`, `send`, `import`, `postprocess`, `claude`)가 모두 통과하는지 확인한 뒤 올려 주세요.
+위 여덟 가지(`flow`, `reliability`, `review`, `send`, `import`, `style`, `postprocess`, `claude`)가 모두 통과하는지 확인한 뒤 올려 주세요.
 특히 체크·명단·결과를 시트에 쓰는 부분, Gemini 응답을 처리하는 부분을 건드렸다면 반드시 돌려야 합니다.
 
 ## 구성

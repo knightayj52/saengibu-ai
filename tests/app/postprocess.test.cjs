@@ -63,6 +63,24 @@ const { open, stop } = require('./harness.cjs');
     if (!(!qm.daily && qm.perMin === 5)) { fail++; log.push('✗ quotaInfo(분당) ' + JSON.stringify(qm)); }
     const q0 = quotaInfo({ error: { message: 'Quota exceeded' } }); if (q0.daily || q0.perMin) { fail++; log.push('✗ quotaInfo(내용 없음) ' + JSON.stringify(q0)); }
     const at = quotaResetAt(Date.UTC(2026, 10, 27, 3, 0, 0)); if (new Date(at).toISOString() !== '2026-11-27T08:00:00.000Z') { fail++; log.push('✗ quotaResetAt ' + new Date(at).toISOString()); }   // 태평양 표준시 자정 = UTC 08:00
+    // ⑨ [1.6] 문장 잇기 — 끝맺음만 연결형으로 바꾸고 사실은 그대로
+    const jf = (w, myeo, go) => { const f = joinForms(w), got = f ? f.myeo + '/' + f.go : 'X', want = myeo ? myeo + '/' + go : 'X'; if (got !== want) { fail++; log.push('✗ 연결형 ' + w + ' → ' + got + ' (기대 ' + want + ')'); } };
+    jf('해결함', '해결하며', '해결하고'); jf('풂', '풀며', '풀고'); jf('만듦', '만들며', '만들고'); jf('찾음', '찾으며', '찾고'); jf('있음', '있으며', '있고'); jf('없음', '없으며', '없고'); jf('보임', '보이며', '보이고'); jf('나타냄', '나타내며', '나타내고');
+    jf('들음', '들으며', null); jf('지음', '지으며', null); jf('그음', '그으며', null); jf('즐거움', '즐거우며', null); jf('키움', '키우며', null); jf('살펴봄', '살펴보며', '살펴보고'); jf('다름', '다르며', '다르고'); jf('편임', '편이며', '편이고');
+    jf('도움'); jf('마음'); jf('모습'); jf('관심'); jf('노력'); jf('그림'); jf('이름'); jf('삶');
+    const j2 = (a, b, want) => { const got = joinTwo(a, b); if (got !== want) { fail++; log.push(['✗ 두 문장 잇기\n   기대:', want, '\n   실제:', got].join(' ')); } };
+    j2('분수의 덧셈 원리를 이해하고 문제를 능숙하게 해결함.', '소수의 자릿값을 이해하여 크기를 바르게 비교함.', '분수의 덧셈 원리를 이해하고 문제를 능숙하게 해결하며, 소수의 자릿값을 이해하여 크기를 바르게 비교함.');
+    j2('자릿값 원리를 바탕으로 크기를 비교하며 덧셈과 뺄셈을 해결함.', '여러 사각형을 살펴본 뒤 성질을 설명함.', '자릿값 원리를 바탕으로 크기를 비교하며 덧셈과 뺄셈을 해결하고, 여러 사각형을 살펴본 뒤 성질을 설명함.');
+    j2('문제를 능숙하게 풂.', '또한 그래프를 해석하여 사실을 찾음.', '문제를 능숙하게 풀며, 그래프를 해석하여 사실을 찾음.'); j2('친구에게 큰 도움.', '그래프를 해석함.', null); j2('발표하는 모습.', '그래프를 해석함.', null);
+    const four = '분수의 덧셈 원리를 이해하고 문제를 해결함. 소수의 크기를 바르게 비교함. 사각형을 분류하고 성질을 설명함. 자료를 꺾은선그래프로 나타냄.';
+    const nS = t => t.split(/(?<=[.!?])\s+/).length, strip = t => t.replace(/(하며|하고|내며|내고), /g, '').replace(/[.,\s]/g, '');
+    [0, 1, 2].forEach(k => { const out = joinSentences(four, { n: 4, joins: joinPlan(4, k) }); if (nS(out) !== 3 || out.replace(/(해결하며|해결하고), /, '해결함. ').replace(/(비교하며|비교하고), /, '비교함. ').replace(/(설명하며|설명하고), /, '설명함. ') !== four) { fail++; log.push('✗ 문장 잇기(' + k + ') ' + out); } });
+    if (joinSentences('분수의 덧셈 원리를 이해하고 문제를 해결하며 소수의 크기를 비교함. 사각형을 분류함. 자료를 그래프로 나타냄.', { n: 4, joins: [0] }) !== '분수의 덧셈 원리를 이해하고 문제를 해결하며 소수의 크기를 비교함. 사각형을 분류함. 자료를 그래프로 나타냄.') { fail++; log.push('✗ AI가 이미 이어 쓴 글(문장 수 < 성취기준 수)은 건드리지 않아야 함'); }
+    if (joinSentences('가나다라를 설명함. 마바사를 해결함.', { n: 2, joins: [] }) !== '가나다라를 설명함. 마바사를 해결함.' || joinSentences(four, null) !== four) { fail++; log.push('✗ 이을 자리가 없으면 그대로여야 함'); }
+    if ([3, 4, 5, 6, 7, 8].map(n => [0, 1, 2, 3].map(k => joinPlan(n, k).join('')).join()).join(' ') !== '0,1,0,1 0,1,2,0 02,13,02,13 02,13,02,13 03,14,25,03 024,135,024,135' || joinPlan(2, 0).length) { fail++; log.push('✗ joinPlan'); }
+    // ⑩ [1.6] 글 끝 마침표
+    const em = (t, on, want) => { const got = endMark(t, on); if (got !== want) { fail++; log.push('✗ 글 끝 마침표 [' + t + '] ' + on + ' → [' + got + '] (기대 [' + want + '])'); } };
+    em('발표함. 설명함.', false, '발표함. 설명함'); em('발표함. 설명함', true, '발표함. 설명함.'); em('발표함. 설명함.', true, '발표함. 설명함.'); em('발표함. 설명함.  ', false, '발표함. 설명함'); em('', false, ''); em('3.5 cm를 잼.', false, '3.5 cm를 잼');
     return { fail, log };
   });
   r.log.forEach(l => console.log(l));

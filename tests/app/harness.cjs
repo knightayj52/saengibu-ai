@@ -1,4 +1,4 @@
-// 앱 회귀 테스트 공통 도구: 저장소 폴더를 임시 웹 서버로 띄우고, 가짜 구글(시트·드라이브·로그인)과 가짜 Gemini를 붙여 앱을 실제로 조작한다.
+// 앱 회귀 테스트 공통 도구: 저장소 폴더를 임시 웹 서버로 띄우고, 가짜 구글(시트·드라이브·로그인)과 가짜 Gemini·가짜 Claude를 붙여 앱을 실제로 조작한다.
 // 실제 구글·Gemini·나이스에는 접속하지 않는다.
 const { chromium } = require('playwright');
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
@@ -41,6 +41,17 @@ async function open(opts = {}) {
     const out = await gem.reply(prompt, gem.calls.length);
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(typeof out === 'string' ? { candidates: [{ content: { parts: [{ text: out }] }, finishReason: 'STOP' }] } : out) });
   });
+  // 가짜 Claude: 요청(본문·헤더)을 기록하고, 실제 응답처럼 생각(thinking) 조각 뒤에 글(text) 조각을 돌려준다
+  const cl = { calls: [], fail: null, reply: opts.claudeReply || (() => '모둠 활동에서 친구의 의견을 듣고 자신의 생각을 말함. 맡은 역할을 끝까지 해냄.') };
+  await p.route(/api\.anthropic\.com/, async r => {
+    const q = r.request(), body = JSON.parse(q.postData() || '{}'), c = ((body.messages || [])[0] || {}).content;
+    const prompt = typeof c === 'string' ? c : (c || []).map(x => x.text || '').join('');
+    cl.calls.push({ prompt, body, headers: q.headers() });
+    const fail = cl.fail && cl.fail(body.model, prompt, cl.calls.length);      // { status, body } 를 돌려주면 그대로 응답
+    if (fail) return r.fulfill({ status: fail.status, contentType: 'application/json', body: JSON.stringify(fail.body) });
+    const out = await cl.reply(prompt, cl.calls.length);
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(typeof out === 'string' ? { type: 'message', role: 'assistant', model: body.model, content: [{ type: 'thinking', thinking: '(생각)', signature: 'x' }, { type: 'text', text: out }], stop_reason: 'end_turn' } : out) });
+  });
   // 가짜 구글 로그인: 로그인 화면으로 가면 곧바로 새 토큰을 들고 앱으로 되돌려 보낸다 (로그인 갱신 흐름 재현)
   let logins = 0;
   await p.route(/accounts\.google\.com/, r => { const u = new URL(r.request().url()); logins++; r.fulfill({ status: 302, headers: { location: `${base}#access_token=T${logins}&token_type=Bearer&expires_in=3600&scope=${encodeURIComponent('https://www.googleapis.com/auth/drive.file')}&state=${u.searchParams.get('state')}` }, body: '' }); });
@@ -48,7 +59,7 @@ async function open(opts = {}) {
   await p.goto(base);
   await p.evaluate(o => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('sgb_token', 'T0'); localStorage.setItem('sgb_tokenExp', String(Date.now() + 3500000)); localStorage.setItem('sgb_wasIn', '1'); if (o.sheetId) localStorage.setItem('sgb_sheetId', o.sheetId); localStorage.setItem('sgb_geminiKey', 'AIzaTEST'); }, { sheetId: opts.sheetId || '' });
   await p.goto(base); await ready(p);
-  const t = { p, f, errs, dialogs, gem, logins: () => logins,
+  const t = { p, f, errs, dialogs, gem, cl, logins: () => logins,
     idle: () => p.waitForFunction(() => document.getElementById('busy').hidden),
     view: () => p.evaluate(() => State.view),
     toast: () => p.locator('#toast').innerText(),

@@ -13,6 +13,7 @@ node tests/app/review.test.cjs        # 결과 검토: 최종 점검 표시·검
 node tests/app/send.test.cjs          # AI로 보내는 것: 무료 키 한도(하루·분당) 대응·가벼운 모델로 이어 만들기·이름 가리기
 node tests/app/import.test.cjs        # 문서에서 가져오기: 기준안·평가지 → 수업 활동, 긴 문서 나눠 읽기, 여러 파일, 코드로 기존 항목 찾기 · 수업 장면을 학생마다 나누기
 node tests/app/postprocess.test.cjs   # 생성 문장 후처리(명사형 변환)·문체 검사·비정상 답 판별·이름 가리기·한도 응답 읽기
+node tests/app/claude.test.cjs        # AI 선택: 설정에서 Claude로 바꾸기·Claude로 생성·크레딧 부족/키 오류/한도 대응·PDF·사진 변환
 node tests/neis-browser.test.cjs      # 나이스 입력 도우미(확장 프로그램)
 node tests/neis-security.test.cjs
 ```
@@ -21,11 +22,11 @@ node tests/neis-security.test.cjs
 
 ## index.html을 고친 뒤에는
 
-위 여섯 가지(`flow`, `reliability`, `review`, `send`, `import`, `postprocess`)가 모두 통과하는지 확인한 뒤 올려 주세요.
+위 일곱 가지(`flow`, `reliability`, `review`, `send`, `import`, `postprocess`, `claude`)가 모두 통과하는지 확인한 뒤 올려 주세요.
 특히 체크·명단·결과를 시트에 쓰는 부분, Gemini 응답을 처리하는 부분을 건드렸다면 반드시 돌려야 합니다.
 
 ## 구성
 
 - `app/fake-sheets.cjs` — 가짜 Google Sheets/Drive. 앱의 [새 시트 만들기] 요청을 그대로 받아 시트를 만들기 때문에 시트 구조를 따로 흉내 내지 않습니다.
 - `app/fixtures/plan-64p.hwpx` — 수행평가 기준안 + 평가지 32쌍으로 된 한글 파일 모형(지어낸 내용, 학생 정보 없음). `make-hwpx.py`로 다시 만들 수 있습니다.
-- `app/harness.cjs` — 임시 웹 서버, 가짜 로그인(로그인 갱신 재현), 가짜 Gemini(모델별 한도 초과 응답 흉내 포함), 공통 준비 과정.
+- `app/harness.cjs` — 임시 웹 서버, 가짜 로그인(로그인 갱신 재현), 가짜 Gemini(모델별 한도 초과 응답 흉내 포함), 가짜 Claude, 공통 준비 과정.

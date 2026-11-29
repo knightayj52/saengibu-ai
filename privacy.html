@@ -40,6 +40,7 @@ footer{text-align:center;font-size:12.5px;color:#5d6480;padding:20px 16px}
       <tr><th>정보</th><th>저장 위치</th><th>설명</th></tr>
       <tr><td>학생명단, 체크 내용, 생성된 문장</td><td>선생님 본인의 Google Drive 스프레드시트</td><td>브라우저가 Google Sheets에 직접 읽고 씁니다. 제작자를 거치지 않습니다.</td></tr>
       <tr><td>Gemini API 키</td><td>지금 쓰는 브라우저(localStorage)</td><td>기본은 이 기기의 이 브라우저에만 저장됩니다. 설정에서 "다른 기기에서도 이 키 쓰기"를 켠 경우에만, 선생님 본인 드라이브에 있는 연결된 시트 파일의 숨은 속성에도 저장됩니다(끄면 지워집니다).</td></tr>
+      <tr><td>Claude API 키 · AI 선택</td><td>지금 쓰는 브라우저(localStorage)</td><td>Claude를 쓰도록 설정한 경우에만 저장됩니다. 이 기기의 이 브라우저에만 저장되며 시트나 계정에는 저장되지 않습니다.</td></tr>
       <tr><td>Google 로그인 토큰, 계정 이메일·이름</td><td>지금 쓰는 브라우저(localStorage)</td><td>로그인 유지와 화면 표시에만 씁니다. 토큰은 약 1시간 뒤 만료됩니다.</td></tr>
       <tr><td>아직 시트에 저장되지 못한 체크·메모</td><td>지금 쓰는 브라우저(localStorage)</td><td>인터넷이 끊기거나 로그인이 만료된 순간의 입력을 잃지 않기 위한 임시 보관입니다. 시트에 저장되는 즉시 지워집니다.</td></tr>
       <tr><td>NEIS "복사함" 표시, 백업 사본 목록</td><td>지금 쓰는 브라우저(localStorage)</td><td>어디까지 입력했는지와 만든 백업의 이름·링크를 기억하기 위한 값입니다. 문장 내용은 저장하지 않습니다.</td></tr>
@@ -60,7 +61,9 @@ footer{text-align:center;font-size:12.5px;color:#5d6480;padding:20px 16px}
       <li>전송된 내용의 처리는 Google의 <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener">Gemini API 약관</a>을 따릅니다. 무료 요금제 키는 입력 내용이 Google의 서비스 개선에 쓰일 수 있다고 안내되어 있으니, 사용 전에 약관과 소속 학교·교육청 지침을 확인해 주세요.</li>
     </ul>
 
-    <p><b>문서에서 항목 가져오기</b>를 쓰면, 올린 평가계획 문서(또는 붙여넣은 글)의 내용이 같은 방식으로 Gemini API에 전송되어 표로 정리됩니다. 파일은 브라우저 안에서만 열리고 제작자에게 전달되거나 따로 보관되지 않습니다. 학생 정보가 든 문서는 올리지 마세요.</p>
+    <p><b>⚙️ 설정에서 AI를 Claude로 바꾼 경우</b>에는 위와 같은 내용이 Google 대신 <b>Anthropic의 Claude API</b>로, 선생님이 넣은 Claude API 키로 직접 전송됩니다. 학생 이름과 번호를 넣지 않는 점과 이름 가리기는 똑같이 적용됩니다. 전송된 내용의 처리는 Anthropic의 API 약관과 개인정보 처리방침을 따르니, 사용 전에 약관과 소속 학교·교육청 지침을 확인해 주세요. Claude API 키와 "어느 AI를 쓸지"의 선택은 이 브라우저에만 저장되며 시트나 계정에는 저장되지 않습니다.</p>
+
+    <p><b>문서에서 항목 가져오기</b>를 쓰면, 올린 평가계획 문서(또는 붙여넣은 글)의 내용이 같은 방식으로 Gemini API(Claude를 고른 경우 Claude API)에 전송되어 표로 정리됩니다. 파일은 브라우저 안에서만 열리고 제작자에게 전달되거나 따로 보관되지 않습니다. 학생 정보가 든 문서는 올리지 마세요.</p>
 
     <h2>4. 수집하지 않는 것</h2>
     <ul>

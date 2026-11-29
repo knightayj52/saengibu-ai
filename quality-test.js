@@ -59,7 +59,7 @@ const QualityTest = (() => {
   function checks(text,guard,spec,job) { const byte=_getByteSize(text); return {evidenceFlags:evidenceFlags(text,job),style:_detectStyleIssues(text),levelWords:findLevelWords(text,guard),byte,characters:text.length,targetMinByte:spec.minByte,targetMaxByte:spec.maxByte,targetMinChars:spec.minChars,targetMaxChars:spec.maxChars,hardMaxChars:spec.hardMax,length:text.length>spec.hardMax||byte>spec.maxByte?'분량 상한 확인':text.length<spec.minChars?'참고 분량보다 짧음 · 근거가 적으면 허용':'참고 분량 이내',meaning:'자동 판정하지 않음 — 평가 근거와 대조 필요'}; }
   function fresh() {
     const s=State.settings;
-    data={format:'saengibu-ai-quality',version:1,suite:SUITE,appVersion:CONFIG.VERSION,startedAt:new Date().toISOString(),updatedAt:new Date().toISOString(),settings:{repeatCount:selectedRepeat,model:resolveModel(s.model),tier:s.tier,length:s.length,level:'초등학교',closing:copy(s.closing)},promptBasis:'앱 기본 지침(V9_DATA.basePrompt); 학급 시트의 맞춤 지침은 사용하지 않음',cases:copy(cases),rubric:copy(rubric),results:[],attempts:[],lastError:null};
+    data={format:'saengibu-ai-quality',version:1,suite:SUITE,appVersion:CONFIG.VERSION,startedAt:new Date().toISOString(),updatedAt:new Date().toISOString(),settings:{repeatCount:selectedRepeat,model:_getGeminiModel(),tier:s.tier,length:s.length,level:'초등학교',closing:copy(s.closing)},promptBasis:'앱 기본 지침(V9_DATA.basePrompt); 학급 시트의 맞춤 지침은 사용하지 않음',cases:copy(cases),rubric:copy(rubric),results:[],attempts:[],lastError:null};
     save();
   }
   function exported() { if(!data)return null; let baseline=null;try{baseline=JSON.parse(localStorage.getItem(BASELINE)||'null');}catch(_){} return {...copy(data),baseline}; }
@@ -80,7 +80,7 @@ const QualityTest = (() => {
   function paintProgress(){const n=$('qualityProgress');if(n)n.textContent=message;const c=$('qualityCount');const p=progress();if(c)c.textContent=`완료 ${p.completed}/${p.total}개 · 반복 결과 ${p.runs}/${p.target}개 · 생성·교정 호출 기록 ${data?.attempts.length||0}건`;}
   async function run() {
     if(running||GEN.running||RV.running||RV.busyKey)return;
-    const key=LS.get('geminiKey')||'';
+    const key=AI.key();
     if(!key){toast('설정에서 API 키를 저장한 뒤 시작해 주세요.',6000);return;}
     // Pending production edits are completed before starting, not discarded.
     try { await Saver.drain(); } catch(e){toast(e.message,6000);return;}
@@ -89,7 +89,7 @@ const QualityTest = (() => {
     running=true;stopped=false;data.lastError=null;
     // Keep the same interval even when stopping/reloading between repetitions.
     lastRequest=Date.parse(data.attempts[data.attempts.length-1]?.at||'')||0;
-    message='가상 사례로 실제 Gemini 응답을 생성합니다.';render();
+    message='가상 사례로 실제 AI 응답을 생성합니다.';render();
     try {
       // Use the saved suite so an older, unfinished test keeps its original inputs.
       for(const c of data.cases){
@@ -105,7 +105,7 @@ const QualityTest = (() => {
             const remaining=interval-(Date.now()-lastRequest);
             if(remaining>0){message=label+' · 호출 간격을 두고 기다리는 중…';paintProgress();await wait(remaining);}
             if(stopped)throw Error('사용자가 중지했습니다.');
-            message=label+' · Gemini 응답 대기 중…';paintProgress();
+            message=label+' · AI 응답 대기 중…';paintProgress();
             controller=new AbortController();let timedOut=false;
             const timeout=setTimeout(()=>{timedOut=true;controller?.abort();},60000);
             const attempt={caseId:c.id,runIndex,at:new Date().toISOString(),prompt,temperature:temp??0.8};
@@ -163,14 +163,14 @@ const QualityTest = (() => {
     const root=$('v-quality');if(!root)return;root.textContent='';
     const card=el('div',{class:'card'});const settings=data?.settings||{...State.settings,level:'초등학교'};
     const p=progress(), done=p.completed===p.total;
-    card.append(el('h2',{text:`실제 Gemini로 가상 사례 ${p.total}개 생성`}),el('p',{text:'초등학교용 평가 근거만 사용합니다. 학생명단과 학급 기록은 읽지 않으며, 테스트 결과와 호출 기록은 이 브라우저에 보관합니다. 학급 시트에 결과나 사용 횟수를 쓰지 않습니다.'}),el('p',{text:'앱의 기본 지침과 실제 생성·교정 과정을 사용합니다. 학급 시트에서 수정한 맞춤 지침은 포함하지 않습니다. 문체·분량 자동 검사만으로 생기부에 적합하다고 판정하지 않습니다.'}),el('p',{text:`모델: ${resolveModel(settings.model)} · 요금제 설정: ${settings.tier} · 분량: ${settings.length} · 학교급: 초등학교`}),el('p',{class:'muted',text:'매 회차의 교정 과정에서 여러 번 호출될 수 있으며 실제 API 사용량이 발생합니다. 무료 한도에 걸리면 멈추고, 완료한 회차 다음부터 이어갑니다. 이어하기는 이 테스트를 시작한 모델·분량·반복 횟수를 유지합니다.'}));
+    card.append(el('h2',{text:`실제 AI로 가상 사례 ${p.total}개 생성`}),el('p',{text:'초등학교용 평가 근거만 사용합니다. 학생명단과 학급 기록은 읽지 않으며, 테스트 결과와 호출 기록은 이 브라우저에 보관합니다. 학급 시트에 결과나 사용 횟수를 쓰지 않습니다.'}),el('p',{text:'앱의 기본 지침과 실제 생성·교정 과정을 사용합니다. 학급 시트에서 수정한 맞춤 지침은 포함하지 않습니다. 문체·분량 자동 검사만으로 생기부에 적합하다고 판정하지 않습니다.'}),el('p',{text:`모델: ${resolveModel(settings.model)} · 요금제 설정: ${settings.tier} · 분량: ${settings.length} · 학교급: 초등학교`}),el('p',{class:'muted',text:'매 회차의 교정 과정에서 여러 번 호출될 수 있으며 실제 API 사용량이 발생합니다. 무료 한도에 걸리면 멈추고, 완료한 회차 다음부터 이어갑니다. 이어하기는 이 테스트를 시작한 모델·분량·반복 횟수를 유지합니다.'}));
     const repeat=el('select',{id:'qualityRepeat',disabled:running||!!data,onchange:e=>{selectedRepeat=Number(e.target.value);paintProgress();}});
     [1,2,3].forEach(n=>repeat.append(el('option',{value:n,text:n+'회'})));repeat.value=String(repeatCount());
     card.append(el('label',{for:'qualityRepeat',text:'반복 횟수 '}),repeat,el('p',{class:'muted',text:'같은 사례를 선택한 횟수만큼 각각 생성합니다. 시작 후 횟수를 바꾸려면 새 테스트를 선택하세요.'}));
     const controls=el('div',{class:'row'});
-    controls.append(el('button',{type:'button',class:'btn',text:running?'실행 중…':done?p.total+'개 생성 완료':data?'남은 사례 이어서 실행':'실제 AI 테스트 시작',disabled:running||done||!LS.get('geminiKey'),onclick:run}),el('button',{type:'button',class:'btn danger',text:'중지',hidden:!running,onclick:stop}),el('button',{type:'button',class:'btn line',text:'결과 파일 다운로드',disabled:!data,onclick:download}),el('button',{type:'button',class:'btn line',text:'새 테스트',disabled:running,onclick:reset}));
+    controls.append(el('button',{type:'button',class:'btn',text:running?'실행 중…':done?p.total+'개 생성 완료':data?'남은 사례 이어서 실행':'실제 AI 테스트 시작',disabled:running||done||!AI.key(),onclick:run}),el('button',{type:'button',class:'btn danger',text:'중지',hidden:!running,onclick:stop}),el('button',{type:'button',class:'btn line',text:'결과 파일 다운로드',disabled:!data,onclick:download}),el('button',{type:'button',class:'btn line',text:'새 테스트',disabled:running,onclick:reset}));
     card.append(controls,el('p',{id:'qualityCount','aria-live':'polite'}),el('p',{id:'qualityProgress',role:'status'}));
-    if(!LS.get('geminiKey'))card.append(el('p',{text:'API 키가 없습니다. 설정에 키를 저장해 주세요.'}));
+    if(!AI.key())card.append(el('p',{text:'API 키가 없습니다. 설정에 키를 저장해 주세요.'}));
     card.append(el('button',{type:'button',class:'btn line sm',text:'모델·API 키 설정으로',disabled:running,onclick:()=>show('settings')}));
     if(storageError)card.append(el('p',{class:'msg err',text:'브라우저에 결과를 보관하지 못했습니다. 화면을 닫기 전에 결과 파일을 다운로드해 주세요.'}));
     if(data?.appVersion!==undefined&&data.appVersion!==CONFIG.VERSION)card.append(el('p',{text:'이전 앱 버전의 결과입니다. 새 테스트를 시작해 주세요.'}));

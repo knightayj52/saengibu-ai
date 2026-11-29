@@ -705,7 +705,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 
 /* ───────── 1. 앱 설정 ───────── */
 const CONFIG = {
-  VERSION: 'web 1.6.1',
+  VERSION: 'web 1.6.2',
   CLIENT_ID: '522445423766-m3cop5vh489598e0hkefumd0r202tncp.apps.googleusercontent.com',
   PICKER_KEY: 'AIzaSyDuMaSWfi7yfybCUJnUvghOcirBA5JzXoE',
   APP_ID: '522445423766',                                   // Cloud 프로젝트 번호 (Picker가 고른 파일에 drive.file 권한을 붙이는 데 필요)
@@ -4441,7 +4441,7 @@ function finalCheck(text, names) {
   const t = S(text).trim(), out = []; if (!t) return out;
   const bad = badAnswer(t); if (bad) out.push('생기부 문장이 아닐 수 있음: ' + bad);
   const parts = t.split(/([.!?]+)\s+/), sents = []; for (let i = 0; i < parts.length; i += 2) if (parts[i].trim()) sents.push(parts[i].trim());
-  if (!/[.!?]["'”’)]?$/.test(t)) out.push('마침표 없이 끝남');
+  if (State.settings.endDot !== false && !/[.!?]["'”’)]?$/.test(t)) out.push('마침표 없이 끝남');      // [1.6.2] 글 끝 마침표를 "찍지 않음"으로 둔 경우에는 표시하지 않음
   if (sents.some(s => { const h = _hg(s.replace(/[.!?"'”’)\]]+$/, '').slice(-1)); return !h || (h.jong !== 16 && h.jong !== 10); })) out.push('명사형(~함·~음)으로 끝나지 않은 문장');
   const norm = sents.map(s => s.replace(/[.!?\s]/g, '')); if (norm.some((s, i) => s.length > 8 && norm.indexOf(s) !== i)) out.push('같은 문장 반복');
   if (/([가-힣]{2,})\s+\1(?=[\s.,])/.test(t)) out.push('같은 낱말이 이어짐');

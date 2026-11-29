@@ -53,6 +53,7 @@ const texts = f => f.grid('교과평가결과', 16, 6).slice(3).filter(r => r[0]
       let cs = await cards();
       ok(cs.length === 12 && cs.every(c => /말함\. 맡은 역할을 끝까지 해냄$/.test(c.text) && !c.dirty), '이미 만든 문장에도 바로 적용: 글 끝 마침표만 빠지고 문장 사이 마침표는 그대로 (저장 안 된 수정으로 보이지도 않음)', cs[0]);
       ok(await p.locator('#rvCount').innerText() === '검토 1/12', '마침표 설정을 바꿔도 검토 표시는 풀리지 않음', await p.locator('#rvCount').innerText());
+      ok(!(await p.locator('#resBody .rcard .tag', { hasText: '마침표 없이 끝남' }).count()), '"찍지 않음"일 때는 "마침표 없이 끝남" 표시가 붙지 않음');
       ok(await p.evaluate(() => neisItems().every(x => !/\.$/.test(x.text))), '나이스로 옮기는 문장에도 글 끝 마침표가 없음');
       // 새로 만드는 문장은 시트에도 마침표 없이 저장
       await p.locator('#resBody .rcard').nth(1).locator('button', { hasText: '재생성' }).click(); await p.waitForFunction(() => !RV.running && !RV.busyKey, null, { timeout: 30000 }); await wait(300);

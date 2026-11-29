@@ -74,10 +74,27 @@ const { open, stop } = require('./harness.cjs');
     j2('문제를 능숙하게 풂.', '또한 그래프를 해석하여 사실을 찾음.', '문제를 능숙하게 풀며, 그래프를 해석하여 사실을 찾음.'); j2('친구에게 큰 도움.', '그래프를 해석함.', null); j2('발표하는 모습.', '그래프를 해석함.', null);
     const four = '분수의 덧셈 원리를 이해하고 문제를 해결함. 소수의 크기를 바르게 비교함. 사각형을 분류하고 성질을 설명함. 자료를 꺾은선그래프로 나타냄.';
     const nS = t => t.split(/(?<=[.!?])\s+/).length, strip = t => t.replace(/(하며|하고|내며|내고), /g, '').replace(/[.,\s]/g, '');
-    [0, 1, 2].forEach(k => { const out = joinSentences(four, { n: 4, joins: joinPlan(4, k) }); if (nS(out) !== 3 || out.replace(/(해결하며|해결하고), /, '해결함. ').replace(/(비교하며|비교하고), /, '비교함. ').replace(/(설명하며|설명하고), /, '설명함. ') !== four) { fail++; log.push('✗ 문장 잇기(' + k + ') ' + out); } });
+    [0, 1, 2].forEach(k => { const out = joinSentences(four, { n: 4, joins: [k] }); if (nS(out) !== 3 || out.replace(/(해결하며|해결하고), /, '해결함. ').replace(/(비교하며|비교하고), /, '비교함. ').replace(/(설명하며|설명하고), /, '설명함. ') !== four) { fail++; log.push('✗ 문장 잇기(' + k + ') ' + out); } });
     if (joinSentences('분수의 덧셈 원리를 이해하고 문제를 해결하며 소수의 크기를 비교함. 사각형을 분류함. 자료를 그래프로 나타냄.', { n: 4, joins: [0] }) !== '분수의 덧셈 원리를 이해하고 문제를 해결하며 소수의 크기를 비교함. 사각형을 분류함. 자료를 그래프로 나타냄.') { fail++; log.push('✗ AI가 이미 이어 쓴 글(문장 수 < 성취기준 수)은 건드리지 않아야 함'); }
     if (joinSentences('가나다라를 설명함. 마바사를 해결함.', { n: 2, joins: [] }) !== '가나다라를 설명함. 마바사를 해결함.' || joinSentences(four, null) !== four) { fail++; log.push('✗ 이을 자리가 없으면 그대로여야 함'); }
-    if ([3, 4, 5, 6, 7, 8].map(n => [0, 1, 2, 3].map(k => joinPlan(n, k).join('')).join()).join(' ') !== '0,1,0,1 0,1,2,0 02,13,02,13 02,13,02,13 03,14,25,03 024,135,024,135' || joinPlan(2, 0).length) { fail++; log.push('✗ joinPlan'); }
+    { const two = joinSentences(four, { n: 4, joins: [0, 2] }); if (nS(two) !== 2) { fail++; log.push('✗ 둘씩 잇기 ' + two); } }
+    // ⑨-1 [1.6.1] 이을 자리 정하기 — 영역이 같은 성취기준끼리 먼저, 정도는 설정대로
+    { const mk = doms => doms.map((d, i) => ({ domain: d, criteria: 'c' + i })), A = mk(['수와 연산', '수와 연산', '도형', '자료']), bad = [];
+      for (let r = 0; r < 300; r++) {
+        const one = rhythmOrder(A, 'one'), pair = rhythmOrder(A, 'pair'), off = rhythmOrder(A, 'off');
+        const perm = o => o.order.length === 4 && new Set(o.order).size === 4 && A.every(x => o.order.indexOf(x) !== -1);
+        if (!perm(one) || one.joins.length !== 1 || one.order[one.joins[0]].domain !== '수와 연산' || one.order[one.joins[0] + 1].domain !== '수와 연산') bad.push('one');
+        if (!perm(pair) || pair.joins.length !== 2 || pair.joins[1] - pair.joins[0] < 2 || !pair.joins.some(i => pair.order[i].domain === '수와 연산' && pair.order[i + 1].domain === '수와 연산')) bad.push('pair');
+        if (!perm(off) || off.joins.length) bad.push('off');
+      }
+      const none = rhythmOrder(mk(['', '', '', '']), 'one'), two = rhythmOrder(mk(['a', 'a']), 'pair'), five = rhythmOrder(mk(['a', 'a', 'b', 'b', 'c']), 'one'), six = rhythmOrder(mk(['a', 'b', 'c', 'd', 'e', 'f']), 'pair');
+      if (bad.length || none.joins.length !== 1 || two.joins.length || five.joins.length !== 2 || six.joins.length !== 3) { fail++; log.push('✗ rhythmOrder ' + JSON.stringify([[...new Set(bad)], none.joins, two.joins, five.joins, six.joins])); }
+      const firsts = new Set(); for (let r = 0; r < 60; r++) firsts.add(rhythmOrder(A, 'one').order[0].criteria); if (firsts.size < 3) { fail++; log.push('✗ 첫 성취기준이 학생마다 섞이지 않음 ' + [...firsts]); } }
+    // ⑨-2 [1.6.1] 글 끝에 붙은 글자 수 표시
+    { const c = (inp, want) => { const got = _cleanOutput(inp); if (got !== want) { fail++; log.push(['✗ 글자 수 표시 제거\n   입력:', inp, '\n   기대:', want, '\n   실제:', got].join(' ')); } };
+      c('그래프를 해석하여 여러 사실을 찾음. (214자).', '그래프를 해석하여 여러 사실을 찾음.'); c('그래프를 해석하여 여러 사실을 찾음 (공백 포함 214자)', '그래프를 해석하여 여러 사실을 찾음.'); c('그래프를 해석하여 여러 사실을 찾음. [약 210자]', '그래프를 해석하여 여러 사실을 찾음.');
+      c('길이(3.5 cm)를 재고 여러 사실을 찾음.', '길이(3.5 cm)를 재고 여러 사실을 찾음.');
+      if (!finalCheck('그래프를 해석함. (214자).', []).some(x => /글자 수 표시/.test(x)) || finalCheck('길이(3.5 cm)를 잼.', []).some(x => /글자 수 표시/.test(x))) { fail++; log.push('✗ 최종 점검: 글자 수 표시'); } }
     // ⑩ [1.6] 글 끝 마침표
     const em = (t, on, want) => { const got = endMark(t, on); if (got !== want) { fail++; log.push('✗ 글 끝 마침표 [' + t + '] ' + on + ' → [' + got + '] (기대 [' + want + '])'); } };
     em('발표함. 설명함.', false, '발표함. 설명함'); em('발표함. 설명함', true, '발표함. 설명함.'); em('발표함. 설명함.', true, '발표함. 설명함.'); em('발표함. 설명함.  ', false, '발표함. 설명함'); em('', false, ''); em('3.5 cm를 잼.', false, '3.5 cm를 잼');

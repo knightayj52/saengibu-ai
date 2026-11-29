@@ -31,11 +31,17 @@ async function useClaude(t, model) {
       ok(c0.headers['x-api-key'] === 'sk-ant-TEST' && c0.headers['anthropic-version'] === '2023-06-01' && c0.headers['anthropic-dangerous-direct-browser-access'] === 'true', '요청 헤더: 키 · 버전 · 브라우저 직접 호출 표시', c0.headers);
       ok(c0.body.model === 'claude-sonnet-5-5' && c0.body.max_tokens > 0 && !('temperature' in c0.body) && !('top_p' in c0.body) && !('thinking' in c0.body), '요청 본문: temperature·top_p·thinking을 보내지 않음', Object.keys(c0.body));
       t.cl.reply = undefined; t.cl.reply = () => '모둠 활동에서 친구의 의견을 듣고 자신의 생각을 말함. 맡은 역할을 끝까지 해냄.';
+      // [1.6.1] 고르기만 하고 저장하지 않으면 바뀌지 않는다는 것을 알림
+      ok(/아직 바뀌지 않았습니다 — 지금 생성에 쓰이는 AI는 Gemini입니다/.test(await p.locator('#providerPending').innerText()), 'Claude를 고르기만 하고 저장 전: "아직 바뀌지 않았습니다 — 지금은 Gemini" 안내', await p.locator('#providerPending').innerText().catch(() => ''));
+      await t.go('home'); await new Promise(r => setTimeout(r, 600));
+      ok(/저장하지 않아 바뀌지 않았습니다/.test(await t.toast()) && /Gemini · gemini-3\.8-flash/.test(await p.locator('#homeSummary').innerText()), '저장하지 않고 설정을 나가면 한 번 더 알리고, 홈에는 지금 쓰는 AI(Gemini)가 그대로 보임', [await t.toast(), (await p.locator('#homeSummary').innerText()).replace(/\n/g, ' ')]);
+      await t.go('settings'); await p.locator('input[name=provider][value=claude]').check(); await p.fill('#fClaudeKey', 'sk-ant-TEST');
       await p.click('#btnClaudeSave'); await t.idle();
+      ok(await p.locator('#providerPending').isHidden(), '저장하면 안내가 사라짐');
       ok(await p.evaluate(() => AI.isClaude() && AI.key() === 'sk-ant-TEST' && AI.model() === 'claude-sonnet-5-5' && _getApiTier() === '유료'), '저장하면 Claude로 바뀜 (호출 간격은 유료 기준)');
       ok(f.grid('설정', 22, 3)[19][2] === 'gemini-3.8-flash' && await p.evaluate(() => State.settings.model) === 'gemini-3.8-flash' && await p.evaluate(() => localStorage.getItem('sgb_geminiKey')) === 'AIzaTEST', '시트의 AI 모델 칸과 Gemini 키는 그대로 (v9 시트와 맞음)', f.grid('설정', 22, 3)[19]);
       await t.go('home');
-      ok(/claude-sonnet-5-5/.test(await p.locator('#homeSummary').innerText()) && /Claude 키/.test(await p.locator('#homeSummary').innerText()), '홈 요약에 Claude 모델·키가 보임', await p.locator('#homeSummary').innerText());
+      ok(/사용 중인 AI\s*Claude · claude-sonnet-5-5/.test(await p.locator('#homeSummary').innerText()) && /Claude 키/.test(await p.locator('#homeSummary').innerText()), '홈 요약에 "사용 중인 AI: Claude · 모델"과 Claude 키가 보임', await p.locator('#homeSummary').innerText());
       const before = t.cl.calls.length;
       await generate(t);
       const rows = rowsOf(f);

@@ -418,6 +418,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
         <label class="opt"><input type="radio" name="provider" value="gemini"><b>Google Gemini</b><span>무료 키로 시작할 수 있음</span></label>
         <label class="opt"><input type="radio" name="provider" value="claude"><b>Anthropic Claude</b><span>유료 키(크레딧)가 있는 경우</span></label>
       </div>
+      <div id="providerPending" class="msg err" hidden></div>
       <p class="muted" style="margin:8px 0 0">고른 AI의 키와 모델만 아래에 보입니다. 이 선택과 Claude 키는 <b>이 브라우저에만</b> 저장되며, 바꾼 뒤 <b>[키·설정 저장]</b>을 눌러야 적용됩니다. 두 키를 모두 넣어 두고 필요할 때 바꿔 쓸 수 있습니다.</p>
     </div>
 
@@ -521,6 +522,12 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
         <label class="opt"><input type="checkbox" id="fCloseSubject"><b>교과에 붙이기</b><span>끄면 활동 서술로 끝남 (기본: 끔)</span></label>
         <label class="opt"><input type="checkbox" id="fCloseActivity"><b>창체에 붙이기</b><span>개인 메모·특성이 있을 때 한 문장 (기본: 켬)</span></label>
         <label class="opt"><input type="checkbox" id="fCloseBehavior"><b>행동특성에 붙이기</b><span>특성 메모가 있을 때 한 문장 (기본: 켬)</span></label>
+      </div>
+      <label class="f">문장 잇기 <small>(교과에서 성취기준을 3개 이상 체크한 글에 적용됩니다. 성취기준마다 한 문장씩 끊기지 않도록 연결어미(~하며, ~하고)로 이어 쓰며, 영역이 같은 성취기준끼리 먼저 잇습니다)</small></label>
+      <div class="opts c3">
+        <label class="opt"><input type="radio" name="joinmode" value="off"><b>잇지 않음</b><span>성취기준마다 한 문장 (4개면 4문장)</span></label>
+        <label class="opt"><input type="radio" name="joinmode" value="one"><b>한 곳 잇기</b><span>긴 문장과 짧은 문장이 섞임 (4개면 3문장 · 기본)</span></label>
+        <label class="opt"><input type="radio" name="joinmode" value="pair"><b>둘씩 잇기</b><span>두 개씩 묶어 긴 문장으로 (4개면 2문장)</span></label>
       </div>
       <label class="f">글 끝 마침표 <small>(문장과 문장 사이의 마침표는 그대로 두고, 글 맨 끝의 마침표만 해당합니다. 학교에서 쓰는 방식에 맞춰 고르세요)</small></label>
       <div class="opts c2">
@@ -698,7 +705,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 
 /* ───────── 1. 앱 설정 ───────── */
 const CONFIG = {
-  VERSION: 'web 1.6.0',
+  VERSION: 'web 1.6.1',
   CLIENT_ID: '522445423766-m3cop5vh489598e0hkefumd0r202tncp.apps.googleusercontent.com',
   PICKER_KEY: 'AIzaSyDuMaSWfi7yfybCUJnUvghOcirBA5JzXoE',
   APP_ID: '522445423766',                                   // Cloud 프로젝트 번호 (Picker가 고른 파일에 drive.file 권한을 붙이는 데 필요)
@@ -2190,7 +2197,7 @@ async function gfetch(url, opt) {
 const State = {
   user: null,
   sheet: null,          // { id, title, url, map: { KEY: {title, sheetId} } }
-  settings: { classInfo: '', level: '초등학교', model: MODELS.default, tier: '무료', length: '보통', closing: { subject: false, activity: true, behavior: true }, endDot: true },
+  settings: { classInfo: '', level: '초등학교', model: MODELS.default, tier: '무료', length: '보통', closing: { subject: false, activity: true, behavior: true }, endDot: true, join: 'one' },
   sheetKey: '',         // 시트 C14에 들어 있는 키(가져오기 안내용, 저장하지 않음)
   studentCount: 0,
   data: null,           // 2단계: { rows, list, cfg, chk } — 학생명단·설정·체크 시트 내용
@@ -2275,7 +2282,7 @@ async function loadSheet(id) {
 async function readSettings() {
   const p = new URLSearchParams();
   p.append('ranges', a1('SETTINGS', 'C14:C23'));
-  p.append('ranges', a1('SETTINGS', 'F21:F23'));      // F21 글 끝 마침표 · F22 마무리 문장 · F23 분량
+  p.append('ranges', a1('SETTINGS', 'F20:F23'));      // F20 문장 잇기 · F21 글 끝 마침표 · F22 마무리 문장 · F23 분량
   p.append('ranges', a1('STUDENTS', 'B4:B53'));
   p.set('valueRenderOption', 'UNFORMATTED_VALUE');
   const res = await gfetch(`${SHEETS_API}/${encodeURIComponent(State.sheet.id)}/values:batchGet?${p.toString()}`);
@@ -2283,10 +2290,11 @@ async function readSettings() {
   const col = ((vr[0] && vr[0].values) || []).map(r => (r && r[0] != null) ? r[0] : '');
   const at = row => String(col[row - 14] != null ? col[row - 14] : '').trim();
   const fcol = (vr[1] && vr[1].values) || [];
-  const lenRaw = String((fcol[2] || [])[0] || '').trim().substring(0, 2);
+  const lenRaw = String((fcol[3] || [])[0] || '').trim().substring(0, 2);
   const s = State.settings;
-  s.closing = parseClosing((fcol[1] || [])[0]);
-  s.endDot = String((fcol[0] || [])[0] || '').trim() !== END_DOT.off;      // [1.6] 칸이 비어 있으면 찍음
+  s.closing = parseClosing((fcol[2] || [])[0]);
+  s.endDot = String((fcol[1] || [])[0] || '').trim() !== END_DOT.off;      // [1.6] 칸이 비어 있으면 찍음
+  { const j = String((fcol[0] || [])[0] || '').trim(); s.join = j === JOIN_MODE.off ? 'off' : j === JOIN_MODE.pair ? 'pair' : 'one'; }      // [1.6.1] 칸이 비어 있으면 한 곳
   State.sheetKey = at(14);
   s.classInfo = at(18);
   s.level = SCHOOL_LEVELS.includes(at(19)) ? at(19) : '초등학교';
@@ -2307,7 +2315,7 @@ async function saveSettingsToSheet(s) {
     { range: a1('SETTINGS', 'C18:C20'), values: [[s.classInfo], [s.level], [s.model]] },
     { range: a1('SETTINGS', 'C23'), values: [[s.tier]] },
     { range: a1('SETTINGS', 'F23'), values: [[lenOpt]] },
-    { range: a1('SETTINGS', 'E21:F22'), values: [['⏺ 글 끝 마침표', s.endDot === false ? END_DOT.off : END_DOT.on], ['✍️ 마무리 문장', closingText(s.closing)]] }      // 웹앱 전용 칸 (v9는 읽지 않음)
+    { range: a1('SETTINGS', 'E20:F22'), values: [['🔗 문장 잇기', JOIN_MODE[s.join] || JOIN_MODE.one], ['⏺ 글 끝 마침표', s.endDot === false ? END_DOT.off : END_DOT.on], ['✍️ 마무리 문장', closingText(s.closing)]] }      // 웹앱 전용 칸 (v9는 읽지 않음)
   ]);
 }
 // 마무리(종합 평가) 문장을 붙일지 — 영역별. 칸이 비어 있으면 기본값: 교과 끔 · 창체 켬 · 행동특성 켬
@@ -3546,6 +3554,9 @@ function _cleanOutput(text) {
   // 2-1. [1.1] 첫 줄이 "다음은 요청하신 …입니다." 같은 머리말이면 그 줄을 통째로 지움
   t = t.replace(/^(다음은|아래는|요청하신|작성한|수정한|교정한)[^\n]{0,60}(입니다|습니다|드립니다)[.:：]?[ \t]*\n+/, '');
 
+  // 2-2. [1.6.1] AI가 글 끝에 붙이는 글자 수 표시 "(214자)", "[공백 포함 214자]" 제거
+  t = t.replace(/[\s.]*[(\[（]\s*(?:공백\s*포함\s*)?(?:약\s*|총\s*)?\d{2,4}\s*(?:자|글자|byte|바이트)\s*[)\]）][\s.]*$/i, m => /\./.test(m.replace(/[(\[（].*$/, '')) ? '.' : '');
+
   // 3. 마크다운 기호 제거 (**, ##, > 등)
   t = t.replace(/\*\*/g, '').replace(/^#+\s*/gm, '').replace(/^>\s*/gm, '');
   // 3-1. 줄바꿈으로 나뉜 문단은 한 문단으로 (생기부는 한 문단, NEIS도 줄바꿈을 받지 않음)
@@ -3819,11 +3830,20 @@ const evidenceNote = ev => ev ? '[참고: 작성 근거 — 고칠 글이 아니
    성취기준이 3개 이상이면 AI가 성취기준마다 한 문장씩, 같은 길이·같은 틀("~하고 ~함.")로 끊어 써서 기계가 쓴 글처럼 읽힌다.
    ① 프롬프트에서 "몇 번과 몇 번은 연결어미로 이어 한 문장으로"를 학생마다 다르게 정해 주고(buildPromptV9),
    ② 그래도 AI가 문장을 끊어 왔으면 여기서 정해 둔 두 문장을 연결어미로 잇는다. 사실은 더하지도 빼지도 않고 끝맺음만 바꾼다. */
-function joinPlan(n, nth) {                      // 이을 자리(앞 문장의 번호, 0부터) — 학생마다 돌려서 글의 짜임도 서로 달라지게
-  if (n < 3) return [];
-  const k = n <= 4 ? 1 : n <= 7 ? 2 : 3, gap = Math.floor((n - 1) / k), out = [];      // 성취기준 3~4개는 한 곳, 5~7개는 두 곳, 그 이상은 세 곳을 이음
-  for (let j = 0; j < k; j++) { const i = (nth % gap) + j * gap; if (i + 1 < n) out.push(i); }
-  return out;
+// 성취기준을 보낼 순서와 이을 자리를 정한다 — 순서는 학생마다 섞고, 영역이 같은 성취기준끼리 먼저 짝지어 잇는다(분수·소수처럼 내용이 이어지는 것끼리).
+// mode: 'off' 잇지 않음 · 'one' 한 곳(성취기준 3~4개 기준, 5~7개는 두 곳) · 'pair' 둘씩. 돌려주는 joins는 order에서 이을 앞 항목의 번호(0부터)
+const JOIN_MODE = { off: '잇지 않음', one: '한 곳', pair: '둘씩' };
+function rhythmOrder(items, mode) {
+  const mix = arr => { for (let s = arr.length - 1; s > 0; s--) { const j = Math.floor(Math.random() * (s + 1)); [arr[s], arr[j]] = [arr[j], arr[s]]; } return arr; };
+  const n = items.length, k = mode === 'off' || n < 3 ? 0 : mode === 'pair' ? Math.floor(n / 2) : n <= 4 ? 1 : n <= 7 ? 2 : 3;
+  if (!k) return { order: mix(items.slice()), joins: [] };
+  const by = new Map(), pairs = []; let singles = [];
+  mix(items.slice()).forEach(it => { const d = S(it.domain).trim(); if (!by.has(d)) by.set(d, []); by.get(d).push(it); });
+  mix([...by.entries()]).forEach(([d, arr]) => { while (d && arr.length >= 2 && pairs.length < k) pairs.push(arr.splice(0, 2)); singles = singles.concat(arr); });
+  mix(singles); while (pairs.length < k && singles.length >= 2) pairs.push(singles.splice(0, 2));      // 영역이 같은 짝이 모자라면 남은 것끼리
+  const order = [], joins = [];
+  mix(pairs.map(p => ({ p })).concat(singles.map(s => ({ s })))).forEach(u => { if (u.p) { joins.push(order.length); order.push(u.p[0], u.p[1]); } else order.push(u.s); });
+  return { order, joins };
 }
 const JOIN_END = '함됨임냄봄줌씀짐김힘핌름룸움킴림침남큼옴둠';      // 명사형으로 끝난 것이 분명한 끝 글자 (받침 ㅁ을 떼면 줄기)
 const JOIN_NOUN = /(?:마음|처음|다음|웃음|믿음|물음|걸음|얼음|젊음|소음|발음|모음|자음|이름|여름|구름|모임|책임|아침|선생님|부모님|그림|춤|삶)$|^(?:도움|힘|봄|남|임)$/;      // 낱말 자체가 이름씨인 것은 건드리지 않음
@@ -4124,12 +4144,11 @@ function buildPromptV9(job, basePrompt, settings = State.settings) {
   if (kind === 'subject') {
     const subject = job.group, items = job.items;
     // 같은 체크 조합의 학생들이 같은 문장으로 시작하지 않도록 학생마다 순서를 섞어 전달 (수준 라벨은 AI에 보내지 않음)
-    const shuffled = items.slice();
-    for (let s = shuffled.length - 1; s > 0; s--) { const j = Math.floor(Math.random() * (s + 1)); [shuffled[s], shuffled[j]] = [shuffled[j], shuffled[s]]; }
+    const plan = rhythmOrder(items, settings.join || 'one'), shuffled = plan.order;      // [1.6.1] 이을 성취기준끼리 붙여서 보냄
     const criteriaText = shuffled.map((it, i) => `  ${i + 1}. [${it.domain || subject}] ${it.criteria}` + (it.lesson ? `\n     · 이 성취기준으로 한 수업 활동(반 전체 공통)${it.picked ? ' 가운데 이 학생의 글에 쓸 장면' : ''}: ${it.lesson.replace(/\n/g, ' / ')}` : '') + (it.memo ? `\n     · 이 학생의 관찰 메모: ${it.memo}` : '')).join('\n');
     const traitBlock = trait ? `\n[이 학생의 개인 특성]\n${trait}\n→ 위 특성을 반영해서 다른 학생과 차별화된 표현을 사용하세요.\n` : '';
-    // [1.6] 성취기준이 3개 이상이면 어느 둘을 한 문장으로 이을지 학생마다 다르게 정해 줌
-    const joins = joinPlan(items.length, (job.si || 0) + (job.reroll || 0));
+    // [1.6] 성취기준이 3개 이상이면 어느 둘을 한 문장으로 이을지 정해 줌 (설정의 "문장 잇기"에 따라)
+    const joins = plan.joins;
     lenSpec.rhythm = { n: items.length, joins };
     const rhythmText = !joins.length ? '' : `\n\n[문장 구성 — 성취기준마다 한 문장씩 같은 틀로 끊어 쓰지 말 것. 아래의 "한 문장씩 나누어 풀어 쓸 것"보다 이 지시가 우선함]
 - 교사가 직접 쓴 글처럼 긴 문장과 짧은 문장이 섞이게, 모두 ${items.length - joins.length}문장으로 쓸 것: ${joins.map(i => `${i + 1}번과 ${i + 2}번 성취기준은 연결어미(~하고, ~하며)로 이어 한 문장으로`).join(', ')} 쓰고, 나머지 성취기준은 한 문장씩 쓸 것.
@@ -4296,7 +4315,7 @@ function similarityFindings() {
 function renderGen() {
   const d = State.data, hasKey = !!AI.key(), s = State.settings;
   const ready = $('genReady'); ready.textContent = '';
-  ready.append(`모델 ${_getGeminiModel()} (${AI.isClaude() ? 'Claude' : s.tier}) · 분량 ${s.length} · ${s.level} · 마무리 문장: ${closingText(s.closing)}${s.endDot === false ? ' · 글 끝 마침표 없음' : ''} · 오늘 AI 호출 ${GEN.usage.count}회 `);
+  ready.append(`모델 ${_getGeminiModel()} (${AI.isClaude() ? 'Claude' : s.tier}) · 분량 ${s.length} · ${s.level} · 마무리 문장: ${closingText(s.closing)}${s.endDot === false ? ' · 글 끝 마침표 없음' : ''}${s.join && s.join !== 'one' ? ' · 문장 잇기: ' + JOIN_MODE[s.join] : ''} · 오늘 AI 호출 ${GEN.usage.count}회 `);
   if (!hasKey) ready.append(el('b', { text: `— ${AI.name()} API 키가 없습니다. ` }), el('button', { class: 'btn sm', type: 'button', text: '⚙️ 설정으로', onclick: () => show('settings') }));
   ready.className = 'msg ' + (hasKey ? 'info' : 'err');
   const mdl = _getGeminiModel(), quota = quotaOf(mdl);
@@ -4426,6 +4445,7 @@ function finalCheck(text, names) {
   if (sents.some(s => { const h = _hg(s.replace(/[.!?"'”’)\]]+$/, '').slice(-1)); return !h || (h.jong !== 16 && h.jong !== 10); })) out.push('명사형(~함·~음)으로 끝나지 않은 문장');
   const norm = sents.map(s => s.replace(/[.!?\s]/g, '')); if (norm.some((s, i) => s.length > 8 && norm.indexOf(s) !== i)) out.push('같은 문장 반복');
   if (/([가-힣]{2,})\s+\1(?=[\s.,])/.test(t)) out.push('같은 낱말이 이어짐');
+  if (/[(\[（]\s*(?:공백\s*포함\s*)?(?:약\s*|총\s*)?\d{2,4}\s*(?:자|글자|byte|바이트)\s*[)\]）]/i.test(t)) out.push('글자 수 표시가 섞여 있음');      // [1.6.1]
   { const ends = {}; sents.forEach(s => { const w = s.replace(/[.!?"'”’)\]]+$/, '').trim().split(/\s+/).pop(); if (w) ends[w] = (ends[w] || 0) + 1; });      // [1.3] 실제 생성 글 78개에서는 한 글에 같은 끝맺음이 2번까지만 나옴
     const w = Object.keys(ends).find(k => ends[k] >= 3); if (w) out.push(`같은 끝맺음 ${ends[w]}번: ~${w}`); }
   { const adv = {}, shown = {}; (t.match(/[가-힣]{1,}(?:하게|르게|히|적으로)(?=[\s,.])/g) || []).forEach(w => { const stem = w.replace(/(?:하게|히|적으로)$/, ''); adv[stem] = (adv[stem] || 0) + 1; shown[stem] = shown[stem] || w; });      // [1.4] 같은 꾸밈말 되풀이 · [1.6] "정확히"와 "정확하게"는 같은 말로 셈
@@ -5419,6 +5439,8 @@ async function show(view) {
     if (!confirm('저장하지 않은 수정이 있습니다. 버리고 이동할까요?')) return;
     RV.draft = {};
   }
+  if (State.view === 'settings' && view !== 'settings' && getRadio('provider') && (getRadio('provider') === 'claude') !== AI.isClaude())
+    setTimeout(() => toast(`AI 선택을 저장하지 않아 바뀌지 않았습니다 — 지금 생성에 쓰이는 AI는 ${AI.name()}입니다. 바꾸려면 ⚙️ 설정에서 [키·설정 저장]을 눌러 주세요.`, 9000), 300);
   if (State.view === 'config' && CF.dirty && view !== 'config') {
     if (!confirm('항목 설정에 저장하지 않은 변경이 있습니다. 버리고 이동할까요?')) return;
     CF.dirty = false; CF.rows = null; CF.imp = null;
@@ -5467,7 +5489,7 @@ function renderHome() {
   const dl = $('homeSummary'); dl.textContent = '';
   const hasKey = !!AI.key();
   [['학생', State.studentCount + '명'], ['학교급', s.level + (s.classInfo ? ' · ' + s.classInfo : '')],
-   ['AI 모델', AI.isClaude() ? AI.model() : s.model + ' (' + s.tier + ')'], ['분량 상한', s.length], [AI.name() + ' 키', hasKey ? '✅ 이 브라우저에 저장됨' : '❌ 아직 없음']
+   ['사용 중인 AI', AI.isClaude() ? 'Claude · ' + AI.model() : 'Gemini · ' + s.model + ' (' + s.tier + ')'], ['분량 상한', s.length], [AI.name() + ' 키', hasKey ? '✅ 이 브라우저에 저장됨' : '❌ 아직 없음']
   ].forEach(([k, v]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; const item = document.createElement('div'); item.className = 'summary-item'; item.append(dt, dd); dl.append(item); });
   showMsg('homeWarn', !State.studentCount ? '👥 학생명단에서 학생을 먼저 추가해 주세요.' : hasKey ? '' : `AI 생성을 쓰려면 ⚙️ 설정에서 ${AI.name()} API 키를 입력해 주세요.`, 'info');
   const chips = $('homeChips'); chips.textContent = '';
@@ -5496,6 +5518,8 @@ function getFormClaudeModel() {
 function paintProvider() {                        // 고른 AI의 키·모델 카드만 보임
   const c = getRadio('provider') === 'claude';
   $('cardClaude').hidden = !c; $('cardGemini').hidden = $('cardGeminiModel').hidden = c;
+  // [1.6.1] 고르기만 하고 저장하지 않으면 바뀌지 않음 — 지금 무엇으로 생성되는지 바로 보여 줌
+  showMsg('providerPending', c !== AI.isClaude() ? `⚠ 아직 바뀌지 않았습니다 — 지금 생성에 쓰이는 AI는 ${AI.name()}입니다. 키를 넣고 아래 [키·설정 저장]을 눌러야 ${c ? 'Claude' : 'Gemini'}로 바뀝니다.` : '', 'err');
 }
 function setRadio(name, value) { document.querySelectorAll(`input[name="${name}"]`).forEach(r => { r.checked = r.value === value; }); }
 function getRadio(name) { const r = document.querySelector(`input[name="${name}"]:checked`); return r ? r.value : ''; }
@@ -5521,7 +5545,7 @@ function renderSettings() {
   const inList = MODELS.list.some(m => m.id === s.model);
   $('fModel').value = inList ? s.model : '__custom__';
   $('fModelCustom').hidden = inList; $('fModelCustom').value = inList ? '' : s.model;
-  setRadio('tier', s.tier); setRadio('len', s.length); setRadio('enddot', s.endDot === false ? 'off' : 'on');
+  setRadio('tier', s.tier); setRadio('len', s.length); setRadio('enddot', s.endDot === false ? 'off' : 'on'); setRadio('joinmode', s.join || 'one');
   $('fCloseSubject').checked = s.closing.subject; $('fCloseActivity').checked = s.closing.activity; $('fCloseBehavior').checked = s.closing.behavior;
   $('fLevel').value = s.level; $('fClass').value = s.classInfo;
   $('setSheetName').textContent = State.sheet ? State.sheet.title : '';
@@ -5557,7 +5581,7 @@ async function onSave() {
   if (!model) { toast('AI 모델 ID를 입력해 주세요.'); $('fModelCustom').focus(); return; }
   const key = $('fKey').value.trim();
   const next = { classInfo: $('fClass').value.trim(), level: $('fLevel').value, model: resolveModel(model), tier: getRadio('tier') || '무료', length: getRadio('len') || '보통',
-    closing: { subject: $('fCloseSubject').checked, activity: $('fCloseActivity').checked, behavior: $('fCloseBehavior').checked }, endDot: getRadio('enddot') !== 'off' };
+    closing: { subject: $('fCloseSubject').checked, activity: $('fCloseActivity').checked, behavior: $('fCloseBehavior').checked }, endDot: getRadio('enddot') !== 'off', join: getRadio('joinmode') || 'one' };
   $('btnSave').disabled = $('btnKeySave').disabled = $('btnClaudeSave').disabled = true;
   try {
     busy('저장하는 중…');

@@ -16,12 +16,19 @@ const texts = f => f.grid('교과평가결과', 16, 6).slice(3).filter(r => r[0]
       const t = await setup({ tsv: TSV4, reply: () => FOUR }), { p, f } = t;
       await generate(t);
       const out = texts(f), calls = t.gem.calls.filter(c => /\[성취기준 목록\]/.test(c));
-      const pairs = calls.map(c => (c.match(/(\d)번과 (\d)번 성취기준은 연결어미/) || []).slice(1).join('-'));
-      ok(calls.length === 6 && calls.every(c => /\[문장 구성 — 성취기준마다 한 문장씩 같은 틀로 끊어 쓰지 말 것/.test(c) && /모두 3문장으로 쓸 것/.test(c)), 'AI에게 "성취기준 4개를 3문장으로, 몇 번과 몇 번은 이어서"라고 지시', pairs);
-      ok(new Set(pairs).size === 3 && pairs.every((x, i) => !i || x !== pairs[i - 1]), '이을 자리는 학생마다 돌아가며 달라짐 (1-2 / 2-3 / 3-4)', pairs);
-      ok(out.length === 6 && out.every(x => sents(x).length === 3), 'AI가 그래도 4문장으로 끊어 오면 앱이 정해 둔 두 문장을 연결어미로 이어 3문장으로 만듦', out.map(x => sents(x).length));
-      ok(out.some(x => /해결하며, 소수의/.test(x)) && out.some(x => /비교하며, 사각형을/.test(x)) && out.some(x => /설명하며, 자료를/.test(x)), '이어진 자리가 학생마다 다름', out.slice(0, 3));
+      const pairs = calls.map(c => { const m = c.match(/(\d)번과 (\d)번 성취기준은 연결어미/) || [], dom = k => (c.match(new RegExp('\\n  ' + k + '\\. \\[([^\\]]+)\\]')) || [])[1]; return [dom(m[1]), dom(m[2])]; });
+      ok(calls.length === 6 && calls.every(c => /\[문장 구성 — 성취기준마다 한 문장씩 같은 틀로 끊어 쓰지 말 것/.test(c) && /모두 3문장으로 쓸 것/.test(c)), 'AI에게 "성취기준 4개를 3문장으로, 몇 번과 몇 번은 이어서"라고 지시 (기본: 한 곳 잇기)');
+      ok(pairs.every(x => x[0] === '수와 연산' && x[1] === '수와 연산'), '잇는 두 성취기준은 영역이 같은 것(분수·소수 = 수와 연산)끼리', pairs);
+      ok(out.length === 6 && out.every(x => sents(x).length === 3), 'AI가 그래도 4문장으로 끊어 오면 앱이 두 문장을 연결어미로 이어 3문장으로 만듦', out.map(x => sents(x).length));
       ok(out.every(x => x.replace(/(해결|비교|설명)(하며|하고), /, '$1함. ') === FOUR), '끝맺음만 연결형으로 바뀌고 내용은 한 글자도 달라지지 않음', out[0]);
+      // 설정: 둘씩 잇기 / 잇지 않음
+      const setJoin = async v => { await t.go('settings'); await p.locator(`input[name=joinmode][value=${v}]`).check(); await p.click('#btnSave'); await t.idle(); await wait(200); };
+      const regenAll = async () => { await t.go('result'); const c0 = t.gem.calls.length; await p.locator('#resFilters button', { hasText: '보이는 것 모두 선택' }).click(); await p.locator('#resFilters button', { hasText: /선택 6건 재생성/ }).click(); await p.waitForFunction(() => !RV.running && !RV.busyKey, null, { timeout: 60000 }); await wait(200); return t.gem.calls.slice(c0).filter(c => /\[성취기준 목록\]/.test(c)); };
+      ok(await (async () => { await t.go('settings'); return p.locator('input[name=joinmode][value=one]').isChecked(); })(), '설정 화면: 문장 잇기는 "한 곳 잇기"가 기본');
+      await setJoin('pair'); let again = await regenAll();
+      ok(f.grid('설정', 23, 6)[19][5] === '둘씩' && again.length === 6 && again.every(c => /모두 2문장으로 쓸 것/.test(c)) && texts(f).every(x => sents(x).length === 2), '"둘씩 잇기": 4개를 두 개씩 묶어 2문장 (설정 시트 F20에 저장)', [f.grid('설정', 23, 6)[19].slice(4, 6), texts(f).map(x => sents(x).length)]);
+      await setJoin('off'); again = await regenAll();
+      ok(f.grid('설정', 23, 6)[19][5] === '잇지 않음' && again.every(c => !/\[문장 구성/.test(c)) && texts(f).every(x => x === FOUR), '"잇지 않음": 지시도 잇기도 하지 않고 AI가 쓴 그대로', texts(f)[0]);
       await t.close();
       // AI가 지시대로 이어 써 왔으면 손대지 않음
       const obey = '분수의 덧셈 원리를 이해하고 문제를 해결하며 소수의 크기도 바르게 비교함. 사각형을 분류하고 성질을 설명함. 자료를 꺾은선그래프로 나타냄.';

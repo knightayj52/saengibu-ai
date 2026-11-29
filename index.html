@@ -198,6 +198,9 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 .bchip.good{background:#e8f8f0;color:#14603d}.bchip.short{background:#fff3cd;color:#7a5b00}.bchip.long{background:#fdebd0;color:#8a4b00}.bchip.bad{background:#fadbd8;color:#8c241a}
 .rcard{border:1.5px solid #dfe2ee;border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#fff}
 .rcard.dirty{border-color:var(--accent)}
+.spbox{margin:10px 0 2px;padding:10px 12px;border:1.5px dashed #c9b8f0;border-radius:10px;background:#faf7ff}
+.spfix{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:5px 0;border-top:1px solid #ece6fa;font-size:.95em}
+.spfix del{color:#b03a2e;text-decoration-thickness:1.5px}.spfix b{color:#1e6b3c}
 .rcard.rev{border-left:5px solid var(--ok,#1e8449)}
 .btn.rvbtn.on,.btn.rvbtn.on:hover{background:#e8f8f0 !important;background-image:none !important;color:#1e8449 !important;border-color:#bfe6cf !important;box-shadow:none !important}
 .rvcount{font-size:13px;color:var(--ok,#1e8449);white-space:nowrap}
@@ -705,7 +708,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 
 /* ───────── 1. 앱 설정 ───────── */
 const CONFIG = {
-  VERSION: 'web 1.6.3',
+  VERSION: 'web 1.7.0',
   CLIENT_ID: '522445423766-m3cop5vh489598e0hkefumd0r202tncp.apps.googleusercontent.com',
   PICKER_KEY: 'AIzaSyDuMaSWfi7yfybCUJnUvghOcirBA5JzXoE',
   APP_ID: '522445423766',                                   // Cloud 프로젝트 번호 (Picker가 고른 파일에 drive.file 권한을 붙이는 데 필요)
@@ -4482,9 +4485,86 @@ function buildSimNear(kind) {
       [[arr[i], arr[j]], [arr[j], arr[i]]].forEach(([a, b]) => { const k = rvKey(a); if (!out[k] || out[k].sim < s) out[k] = { name: b.name, sim: s }; }); } });
   SIM_NEAR[kind] = out;
 }
+/* ── [1.7] 맞춤법 제안 ──
+   결과 검토 화면에서 보이는 문장을 한 번에 최대 25개씩 묶어 AI에게 보내 맞춤법·띄어쓰기·조사·오탈자만 확인한다. AI는 제안만 하고, 교사가 [반영]을 누른 것만 고친다.
+   AI의 제안은 그대로 믿지 않는다 — 원문에 실제로 있는 부분인지, 띄어쓰기만 바꾸거나 글자 3개 이내로만 고치는지, 숫자·문체(명사형 종결)를 건드리지 않는지 앱이 걸러서 통과한 것만 보여 준다.
+   (낱말을 다른 낱말로 바꾸거나 내용을 더하는 "제안"은 여기서 버려진다.) 제안은 이번 방문 동안만 기억하고 시트에는 남기지 않는다. */
+const SPELL = { box: {}, running: false }, SPELL_BATCH = 25;
+const spKey = (kind, r) => kind + '|' + rvKey(r);
+const spellOf = (kind, r) => { const e = SPELL.box[spKey(kind, r)]; return e && e.hash === strHash(r.text) ? e : null; };      // 문장이 바뀌면 예전 제안은 버림
+function editDist(a, b) {                        // 두 글의 글자 차이 (짧은 글 전용)
+  if (a === b) return 0; let prev = []; for (let j = 0; j <= b.length; j++) prev[j] = j;
+  for (let i = 1; i <= a.length; i++) { const cur = [i]; for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+  return prev[b.length];
+}
+function validFix(text, fx) {
+  const from = S(fx && fx.from), to = S(fx && fx.to), why = S(fx && fx.why).replace(/\s+/g, ' ').trim().slice(0, 30);
+  if (from.trim().length < 2 || from.length > 45 || !to.trim() || from === to || /\n/.test(to)) return null;
+  const at = text.indexOf(from); if (at === -1 || text.indexOf(from, at + 1) !== -1) return null;      // 원문에 한 번만 나오는 부분이어야 어디를 고칠지 분명함
+  const a = squash(from), b = squash(to);
+  if (a !== b && editDist(a, b) > 3) return null;                           // 띄어쓰기만 바꾸거나 글자 3개 이내로 고치는 것만 (낱말 바꾸기·내용 더하기는 버림)
+  if (from.replace(/\D/g, '') !== to.replace(/\D/g, '')) return null;       // 숫자는 건드리지 않음
+  const next = text.replace(from, () => to);
+  if (badAnswer(next) || _detectStyleIssues(next).length > _detectStyleIssues(text).length) return null;      // 명사형 종결을 "~한다"로 바꾸는 제안 등
+  if (finalCheck(next, []).length > finalCheck(text, []).length) return null;
+  return { from, to, why };
+}
+function spellPrompt(texts) {
+  return `당신은 한국어 교정 전문가입니다. 아래는 초등학교 생활기록부에 들어갈 문장입니다. 각 문장에서 맞춤법·띄어쓰기·조사·오탈자·문장부호가 "분명히 틀린 곳"만 찾아 주세요.
+
+[규칙]
+- 틀린 것이 분명할 때만 제안합니다. 더 나은 표현·문체·취향에 따른 제안은 하지 않습니다. 고칠 곳이 없는 문장은 결과에 넣지 않습니다.
+- 내용(사실)과 낱말의 뜻, 문장의 순서를 바꾸지 않습니다. 낱말을 다른 낱말로 바꾸거나, 내용을 더하거나 빼지 않습니다.
+- 문장은 명사형(~함, ~음, ~됨)으로 끝나는 것이 맞습니다. "~한다", "~했다", "~합니다"로 고치지 않습니다.
+- "꺾은선그래프", "대분수", "진분수", "자릿값", "평행사변형" 같은 교과 용어는 붙여 쓴 그대로가 맞습니다. 보조 용언·전문 용어처럼 붙여 써도 되는 띄어쓰기는 제안하지 않습니다.
+- 글 끝에 마침표가 없어도 제안하지 않습니다. "친구", "이 학생" 같은 말은 그대로 둡니다.
+- from에는 고칠 부분을 앞뒤 낱말과 함께 원문 글자 그대로(그 문장에 한 번만 나오도록, 20자 안팎) 옮기고, to에는 그 부분을 고친 글을, why에는 이유를 10자 안팎으로 적습니다.
+
+[출력] 설명 없이 JSON 배열만: [{"id": 문장 번호, "fixes": [{"from": "…", "to": "…", "why": "…"}]}]
+고칠 곳이 하나도 없으면 [] 만 출력합니다.
+
+[문장]
+${texts.map((t, i) => `${i + 1}. ${t}`).join('\n')}`;
+}
+async function runSpell(kind, rows) {
+  if (SPELL.running || RV.running || RV.busyKey || !rows.length) return;
+  if (!AI.key()) { toast(`먼저 ⚙️ 설정에서 ${AI.name()} API 키를 입력해 주세요.`, 5000); return; }
+  const calls = Math.ceil(rows.length / SPELL_BATCH);
+  if (calls > 1 && !confirm(`보이는 문장 ${rows.length}건의 맞춤법을 확인합니다. ${SPELL_BATCH}건씩 묶어 AI를 ${calls}번 부릅니다. 계속할까요?\n\n(과목을 골라 두면 그 과목만 확인합니다)`)) return;
+  SPELL.running = true; let done = 0, found = 0, err = '';
+  try {
+    const names = fullNames();
+    for (let i = 0; i < rows.length; i += SPELL_BATCH) {
+      const part = rows.slice(i, i + SPELL_BATCH);
+      busy(`맞춤법을 확인하는 중… (${Math.min(i + SPELL_BATCH, rows.length)}/${rows.length}문장)`);
+      const out = await geminiJson([{ text: spellPrompt(part.map(r => maskNames(r.text, '', names))) }]), arr = parseJsonArray(out.text);
+      part.forEach((r, k) => {
+        const hit = arr.filter(o => o && Number(o.id) === k + 1), seen = new Set();
+        const fixes = [].concat(...hit.map(o => Array.isArray(o.fixes) ? o.fixes : [])).map(f => validFix(r.text, f)).filter(f => f && !seen.has(f.from) && seen.add(f.from)).slice(0, 4);
+        SPELL.box[spKey(kind, r)] = { hash: strHash(r.text), fixes }; done++; if (fixes.length) found++;
+      });
+      if (i + SPELL_BATCH < rows.length) await GEN.wait(_getCallInterval());
+    }
+  } catch (e) { if (e.status === 401) { SPELL.running = false; throw e; } err = e.message.replace(/\s*파일을 PDF로.*$/, ''); }
+  SPELL.running = false; busy('');
+  toast(err ? `맞춤법 확인이 ${done}건에서 멈췄습니다 — ${err}` : found ? `맞춤법 확인을 마쳤습니다 — ${done}문장 가운데 ${found}문장에 제안이 있습니다. 카드에서 맞는 것만 [반영]해 주세요.` : `맞춤법 확인을 마쳤습니다 — ${done}문장에서 고칠 곳을 찾지 못했습니다.`, 8000);
+  if (State.view === 'result') renderResults();
+}
+// 제안 하나를 반영해 저장 — 검토 표시는 있던 그대로 둔다(검토했던 문장은 검토함, 아니면 미검토)
+async function applySpell(kind, r, fx) {
+  const sp = spellOf(kind, r); if (!sp || r.text.indexOf(fx.from) === -1) throw new Error('문장이 바뀌어 이 제안을 반영할 수 없습니다. 맞춤법 확인을 다시 해 주세요.');
+  const text = endMark(r.text.replace(fx.from, () => fx.to));
+  await ensureExtraCols(kind); await verifyRow(kind, r);
+  const was = reviewOf(r), rev = was ? was + ' ' + strHash(text) : '';
+  await sendBatch([{ updateCells: { start: { sheetId: State.sheet.map[CHK[kind].result].sheetId, rowIndex: r.row - 1, columnIndex: RES[kind].text - 1 },
+    rows: [{ values: textByteCells(kind, text) }], fields: 'userEnteredValue,userEnteredFormat' } }, revCell(kind, r, rev)]);
+  r.text = text; r.byte = _getByteSize(text); r.rev = rev;
+  SPELL.box[spKey(kind, r)] = { hash: strHash(text), fixes: sp.fixes.filter(f => f !== fx && text.indexOf(f.from) !== -1 && text.indexOf(f.from, text.indexOf(f.from) + 1) === -1) };
+}
 function resultNotes(kind, r, job) {
   const notes = [];
   if (r.status !== DONE) return notes;
+  { const sp = spellOf(kind, r); if (sp && sp.fixes.length) notes.push('맞춤법 제안 ' + sp.fixes.length); }
   const nf = evidenceFlags(r.text, job).length; if (nf) notes.push('근거 확인 ' + nf);
   if (!job) notes.push('체크가 지워짐');
   else if ((kind !== 'subject' || r.info.trim()) && jobInfo(job).trim() !== r.info.trim()) notes.push('생성 후 체크가 바뀜');
@@ -4602,13 +4682,16 @@ function renderResults() {
   const sel = el('select', { 'aria-label': '학생 고르기', style: 'max-width:220px;min-height:40px;padding:6px 10px', onchange: e => { RV.stu = e.target.value; renderResults(); } }, [el('option', { value: '', text: '전체 학생' })]);
   uniq(all.map(r => r.name)).forEach(nm => sel.append(el('option', { value: nm, text: nm }))); sel.value = RV.stu;
   const picked = shown.filter(x => RV.sel[rvKey(x.r)] && x.job);
+  const toSpell = shown.filter(x => x.r.status === DONE && !spellOf(kind, x.r) && !(rvKey(x.r) in RV.draft)).map(x => x.r);      // [1.7] 아직 맞춤법을 확인하지 않은 문장
   flt.append(el('div', { class: 'toolbar', style: 'margin:' + (groups.length ? '0' : '10px') + ' 0 0' }, [sel,
     el('label', null, [el('input', { type: 'checkbox', checked: RV.only, onchange: e => { RV.only = e.target.checked; renderResults(); } }), '확인 필요만']),
     el('label', { title: '아직 "검토함" 표시를 하지 않은 문장만 봅니다' }, [el('input', { type: 'checkbox', checked: RV.unrev, onchange: e => { RV.unrev = e.target.checked; renderResults(); } }), '미검토만']),
     el('span', { class: 'muted', text: `${shown.length}건` }), el('b', { id: 'rvCount', class: 'rvcount', text: revCountText(kind), title: '읽고 확인한 문장 수 / 완성된 문장 수 (시트에 저장되어 다른 기기에서도 이어집니다)' }),
     el('span', { class: 'row', style: 'margin-left:auto' }, RV.running
       ? [el('button', { class: 'btn danger sm', type: 'button', text: '중지', onclick: () => { GEN.stop = true; RV.stopAsked = true; } })]
-      : [el('button', { class: 'btn line sm', type: 'button', text: '보이는 것 모두 선택', onclick: () => { shown.forEach(x => { if (x.job) RV.sel[rvKey(x.r)] = true; }); renderResults(); } }),
+      : [el('button', { class: 'btn line sm', type: 'button', id: 'btnSpell', text: toSpell.length ? `맞춤법 확인 ${toSpell.length}건` : '맞춤법 확인함', disabled: !toSpell.length || !!RV.busyKey,
+           title: 'AI가 맞춤법·띄어쓰기·조사·오탈자만 살펴 제안합니다. 문장을 바로 고치지는 않으며, 카드에서 [반영]을 누른 것만 바뀝니다. 25건마다 AI를 한 번 부릅니다.', onclick: () => runSpell(kind, toSpell).catch(e => { busy(''); if (e.status !== 401) toast('맞춤법 확인 실패 — ' + e.message, 7000); }) }),
+         el('button', { class: 'btn line sm', type: 'button', text: '보이는 것 모두 선택', onclick: () => { shown.forEach(x => { if (x.job) RV.sel[rvKey(x.r)] = true; }); renderResults(); } }),
          picked.length ? el('button', { class: 'btn line sm', type: 'button', text: '선택 해제', onclick: () => { RV.sel = {}; renderResults(); } }) : null,
          el('button', { class: 'btn sm', type: 'button', text: `선택 ${picked.length}건 재생성`, disabled: !picked.length, onclick: () => regenMany(picked) })])]));
   // ── 목록 ──
@@ -4641,17 +4724,30 @@ function resultCard(kind, r, job, notes) {
     return card;
   }
   const ta = el('textarea', { value: key in RV.draft ? RV.draft[key] : r.text, 'aria-label': r.name + ' 결과 문장', disabled: busyNow });
-  const evWrap = el('div');
+  const evWrap = el('div'), spWrap = el('div');
+  // [1.7] 맞춤법 제안 — 저장 전 수정이 있으면 숨김(문장이 달라졌으므로)
+  const paintSpell = dirty => {
+    spWrap.textContent = ''; const sp = spellOf(kind, r); if (dirty || !sp || !sp.fixes.length) return;
+    const box = el('div', { class: 'spbox' }, [el('p', { class: 'muted', style: 'margin:0 0 6px', text: `맞춤법 제안 ${sp.fixes.length}건 — AI의 제안입니다. 맞는 것만 반영하세요.` })]);
+    sp.fixes.forEach(fx => box.append(el('div', { class: 'spfix' }, [el('del', { text: fx.from }), ' → ', el('b', { text: fx.to }), fx.why ? el('span', { class: 'muted', text: ' · ' + fx.why }) : null,
+      el('span', { class: 'row', style: 'margin-left:auto' }, [
+        el('button', { class: 'btn sm', type: 'button', text: '반영', disabled: RV.running || !!RV.busyKey, onclick: async e => { e.target.disabled = true;
+          try { await applySpell(kind, r, fx); ta.value = r.text; notes = resultNotes(kind, r, job); paint(); paintRev(); toast('반영해 저장했습니다.'); }
+          catch (err) { e.target.disabled = false; if (err.status !== 401) toast('반영하지 못했습니다 — ' + err.message, 7000); } } }),
+        el('button', { class: 'btn line sm', type: 'button', text: '그대로', onclick: () => { sp.fixes = sp.fixes.filter(f => f !== fx); notes = resultNotes(kind, r, job); paint(); } })])])));
+    spWrap.append(box);
+  };
   const btnSave = el('button', { class: 'btn sm', type: 'button', text: '저장', hidden: true }), btnUndo = el('button', { class: 'btn line sm', type: 'button', text: '되돌리기', hidden: true });
   const paint = () => {
     const t = ta.value, byte = _getByteSize(t), tone = byteTone(kind, byte), dirty = t.replace(/\r/g, '').trim() !== r.text;
     chip.className = 'bchip ' + tone; chip.textContent = byte + ' byte';
-    count.textContent = `공백 포함 ${t.length}자 · ${byte} byte` + (dirty ? ' · 저장 안 됨' : '');
+    count.textContent = `공백 포함 ${t.length}자 · ${byte} byte` + (dirty ? ' · 저장 안 됨' : spellOf(kind, r) && !spellOf(kind, r).fixes.length ? ' · 맞춤법 확인함' : '');
     noteBox.textContent = ''; (dirty ? resultNotes(kind, Object.assign({}, r, { text: t }), job) : notes).forEach(n => noteBox.append(el('span', { class: 'tag', text: n, style: 'margin-left:8px;margin-right:0' })));
     btnSave.hidden = btnUndo.hidden = !dirty; card.classList.toggle('dirty', dirty);
     if (dirty) RV.draft[key] = t; else delete RV.draft[key];
     ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px';
     evWrap.textContent = ''; const eb = evidenceBox(t, job); if (eb) evWrap.append(eb);
+    paintSpell(dirty);
   };
   ta.addEventListener('input', paint);
   btnUndo.onclick = () => { ta.value = r.text; paint(); };
@@ -4677,7 +4773,7 @@ function resultCard(kind, r, job, notes) {
     el('button', { class: 'btn line sm', type: 'button', text: busyNow ? '생성 중…' : '재생성', disabled: !job || RV.running || !!RV.busyKey, title: job ? '지금의 체크로 새 문장을 만들어 이 문장을 바꿉니다' : '체크가 없어 재생성할 수 없음',
       onclick: () => { if (ta.value.trim() !== r.text && !confirm('저장하지 않은 수정이 있습니다. 재생성하면 사라집니다. 계속할까요?')) return; delete RV.draft[key]; if (confirm(`${r.name}${r.group ? ' · ' + r.group : ''} 문장을 새로 만들어 지금 문장과 바꿀까요?` + (reviewOf(r) === '수정' ? '\n\n※ 직접 고쳐 쓴 문장입니다. 재생성하면 고친 내용이 사라집니다.' : ''))) regenMany([{ r, job }]); } }),
     btnRev])]));
-  card.append(evWrap);
+  card.append(spWrap, evWrap);
   if (job) card.append(el('details', { class: 'rsrc' }, [el('summary', { text: '체크한 내용 보기' }), el('div', null, (
     kind === 'subject' ? job.items.map(it => `[${it.level}] ${it.domain ? it.domain + ' — ' : ''}${it.criteria}` + (it.lesson ? ` (수업 활동: ${it.lesson})` : '') + (it.memo ? ` (메모: ${it.memo})` : ''))
     : kind === 'activity' ? job.acts.map(a => a.actName + (a.memo ? ` (메모: ${a.memo})` : ''))

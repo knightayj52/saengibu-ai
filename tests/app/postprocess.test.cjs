@@ -99,6 +99,25 @@ const { open, stop } = require('./harness.cjs');
     const em = (t, on, want) => { const got = endMark(t, on); if (got !== want) { fail++; log.push('✗ 글 끝 마침표 [' + t + '] ' + on + ' → [' + got + '] (기대 [' + want + '])'); } };
     em('발표함. 설명함.', false, '발표함. 설명함'); em('발표함. 설명함', true, '발표함. 설명함.'); em('발표함. 설명함.', true, '발표함. 설명함.'); em('발표함. 설명함.  ', false, '발표함. 설명함'); em('', false, ''); em('3.5 cm를 잼.', false, '3.5 cm를 잼');
     // ⑪ [1.6.3] 같은 꾸밈말이 3번 이상이면 첫 번째만 남김 (칭찬하는 말만 · 범위를 한정하는 말은 그대로)
+    // ⑨-2 [1.7.1] 긴 문장 나누기 · 짧은 것끼리 잇기 · 수업 활동 되풀이 정리
+    { const long = '분수의 덧셈과 뺄셈 원리를 그림으로 나타내어 설명하고 여러 가지 문제를 정확하게 해결하며, 소수 두 자리 수와 소수 세 자리 수의 자릿값을 이해하여 크기를 바르게 비교하고, 여러 가지 사각형을 변과 각의 성질에 따라 분류하여 그 까닭을 친구에게 차근차근 설명함. 자료를 꺾은선그래프로 나타냄.';
+      const got = splitLong(long), parts = got.split(/(?<=[.!?])\s+/);
+      if (parts.length !== 3 || parts.some(x => x.length > 130) || got.replace(/(해결|비교)함\. /, m => m.replace('함. ', m[0] === '해' ? '하며, ' : '하고, ')) !== long) { fail++; log.push('✗ 긴 문장 나누기 ' + got); }
+      const short = '분수의 덧셈 원리를 이해하고 문제를 해결하며, 소수의 크기도 바르게 비교함.'; if (splitLong(short) !== short) { fail++; log.push('✗ 짧은 문장을 건드림'); }
+      const noSpot = '가'.repeat(140) + '함.'; if (splitLong(noSpot) !== noSpot) { fail++; log.push('✗ 나눌 자리가 없는 문장을 건드림'); }
+      if (!finalCheck(long, []).some(x => /긴 문장 \(\d+자\)/.test(x)) || finalCheck(got, []).some(x => /긴 문장/.test(x))) { fail++; log.push('✗ 긴 문장 표시 ' + finalCheck(long, [])); }
+      if (joinTwo('가'.repeat(60) + '를 이해하고 문제를 해결함.', '나'.repeat(60) + '를 바르게 비교함.') !== null) { fail++; log.push('✗ 115자를 넘는데 이음'); }
+      // 영역이 같은 짝이 없으면 짧은 것끼리, 이으면 너무 길어질 짝은 잇지 않음
+      const L = n => '가'.repeat(n), B = [{ domain: 'a', criteria: L(70) }, { domain: 'b', criteria: L(30) }, { domain: 'c', criteria: L(65) }, { domain: 'd', criteria: L(35) }]; let badPair = 0;
+      for (let r = 0; r < 100; r++) { const o = rhythmOrder(B, 'one'); if (o.joins.length !== 1 || o.order[o.joins[0]].criteria.length + o.order[o.joins[0] + 1].criteria.length !== 65) badPair++; const p2 = rhythmOrder(B, 'pair'); if (p2.joins.length !== 1) badPair++; }
+      const C = [{ domain: 'a', criteria: L(70) }, { domain: 'a', criteria: L(70) }, { domain: 'b', criteria: L(80) }];
+      if (badPair || rhythmOrder(C, 'one').joins.length) { fail++; log.push('✗ 짧은 것끼리 잇기 ' + badPair + ' / ' + rhythmOrder(C, 'one').joins); }
+      // 수업 활동: 글머리표로 이어진 칸, 단원 제목·[수업 유형] 꼬리표, 같은 문장 되풀이
+      const raw = '1. 비교하며 읽어요 ▪글을 읽고 글쓴이의 의견을 파악함. ▪자신의 의견을 까닭과 함께 말함. [문제 해결 수업] ▪글을 읽고 글쓴이의 의견을 파악함. ▪자신의 의견을 까닭과 함께 말함.';
+      const sc = lessonScenes(raw);
+      if (sc.length !== 2 || sc[0] !== '글을 읽고 글쓴이의 의견을 파악함.' || sc[1] !== '자신의 의견을 까닭과 함께 말함.' || tidyLesson(raw) !== sc.join(' / ')) { fail++; log.push('✗ 수업 활동 정리 ' + JSON.stringify(sc)); }
+      const un = unionLines('▪글을 읽고 글쓴이의 의견을 파악함. ▪자신의 의견을 까닭과 함께 말함.', '글을 읽고 글쓴이의 의견을 파악함. 자신의 의견을 까닭과 함께 말함.\n글을 읽고 글쓴이의 의견을 파악함. 친구의 의견과 견주어 봄.');
+      if (un !== '▪글을 읽고 글쓴이의 의견을 파악함. ▪자신의 의견을 까닭과 함께 말함.\n친구의 의견과 견주어 봄.') { fail++; log.push('✗ 수업 활동 합치기(문장 단위) ' + JSON.stringify(un)); } }
     { const ta = (inp, want) => { const got = trimAdverbs(inp); if (got !== want) { fail++; log.push(['✗ 꾸밈말 줄이기\n   입력:', inp, '\n   기대:', want, '\n   실제:', got].join(' ')); } };
       ta('꺾은선그래프로 정확하게 나타내고 여러 사실을 찾음. 마름모로 정확하게 구분하며 성질을 바르게 설명함. 문제를 능숙하게 풀며, 덧셈과 뺄셈을 능숙하게 하며 크기를 정확하게 비교함.', '꺾은선그래프로 정확하게 나타내고 여러 사실을 찾음. 마름모로 구분하며 성질을 바르게 설명함. 문제를 능숙하게 풀며, 덧셈과 뺄셈을 능숙하게 하며 크기를 비교함.');
       ta('원리를 정확히 이해함. 도형을 정확하게 구분함. 크기를 정확히 비교함.', '원리를 정확히 이해함. 도형을 구분함. 크기를 비교함.');

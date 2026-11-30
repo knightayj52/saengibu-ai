@@ -37,6 +37,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(JSON.stringify(await p.evaluate(() => { const a = Cur.area; Cur.area = 'subject'; const c = tallyCounts(); Cur.area = a; return c; })) === JSON.stringify(subj0) && subj0.some(x => x > 0), '다른 영역(교과)의 체크는 건드리지 않음', subj0);
     await p.click('#modeStudent'); await wait(100);
     ok(await p.locator('#tally').isHidden(), '학생별 보기로 돌아가면 사라짐');
+    // [1.7.5] 항목 설정: 예시는 남겨 두고 관찰 체크에서만 빼기
+    await t.go('config'); await p.locator('#cfTabs button, #v-config .tabs button', { hasText: '창체 활동' }).first().click(); await wait(200);
+    const all = await p.evaluate(() => CF.rows.length);
+    await p.click('#cfUseOff'); await wait(100);
+    await p.locator('#v-config .cfuse input').nth(0).check(); await p.locator('#v-config .cfuse input').nth(1).check();
+    await p.click('#cfSave'); await t.idle(); await wait(400);
+    await t.go('check'); await p.click('#modeItem'); await p.locator('#areaTabs button', { hasText: '창체' }).click(); await wait(200);
+    if (await p.locator('#checkBody button', { hasText: /체크 시트 만들기|체크 시트에 반영/ }).count()) { await p.locator('#checkBody button', { hasText: /체크 시트 만들기|체크 시트에 반영/ }).click(); await t.idle(); await wait(300); }
+    const shown = await p.locator('#checkBody .acc').count();
+    await t.go('config'); await p.locator('#v-config .tabs button', { hasText: '창체 활동' }).first().click(); await wait(200);
+    ok(all >= 10 && shown === 2 && await p.evaluate(() => CF.rows.length) === all, '[모두 사용 끄기] 뒤 두 개만 켜고 저장: 관찰 체크에는 2개만, 항목 설정에는 예시가 모두 남음', [all, shown]);
     ok(!t.errs.length, '콘솔 오류 없음', t.errs); await t.close(); total += fails();
   } catch (e) { total++; console.log('\n✗ 테스트 중단: ' + (e.stack || e.message)); }
   await stop();

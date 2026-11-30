@@ -718,7 +718,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 
 /* ───────── 1. 앱 설정 ───────── */
 const CONFIG = {
-  VERSION: 'web 1.7.4',
+  VERSION: 'web 1.7.5',
   CLIENT_ID: '522445423766-m3cop5vh489598e0hkefumd0r202tncp.apps.googleusercontent.com',
   PICKER_KEY: 'AIzaSyDuMaSWfi7yfybCUJnUvghOcirBA5JzXoE',
   APP_ID: '522445423766',                                   // Cloud 프로젝트 번호 (Picker가 고른 파일에 drive.file 권한을 붙이는 데 필요)
@@ -5026,6 +5026,10 @@ function renderConfig() {
   if (kind === 'behavior') [['초등용', V9_DATA.behaviorElementary], ['중·고등용', V9_DATA.behaviorSecondary]].forEach(([nm, set]) => quick.append(el('button', { class: 'btn line sm', type: 'button', text: `${nm} 기본 문구로 교체`, onclick: () => {
     if (!confirm(`행동특성 문구를 ${nm} 기본 세트(${set.length}개)로 바꿉니다.\n직접 추가·수정한 문구는 사라집니다. 계속할까요?\n([저장]을 눌러야 실제로 반영됩니다)`)) return;
     CF.rows = set.map(a => a.slice(0, 3).map(S)); CF.grp = ''; cfTouch(); renderConfig(); } })));
+  // [1.7.5] 예시는 목록에 남겨 두고 관찰 체크에서만 빼기 — "사용"을 한꺼번에 끄고 켬 (묶음을 골랐으면 그 묶음만)
+  if (kind !== 'subject' && CF.rows.length) { const ui = kind === 'activity' ? 3 : 2, scope = () => CF.rows.filter(r => !CF.grp || r[0].trim() === CF.grp);
+    [['모두 사용 끄기', 'X', 'cfUseOff'], ['모두 사용 켜기', '', 'cfUseOn']].forEach(([label, v, id]) => quick.append(el('button', { class: 'btn line sm', type: 'button', id, text: (CF.grp ? CF.grp + ' ' : '') + label, title: '사용을 끈 항목은 목록에는 남고 관찰 체크 화면에서만 빠집니다', onclick: () => {
+      const rows = scope(); rows.forEach(r => { r[ui] = v; }); cfTouch(); renderConfig(); toast(`${rows.length}개의 사용을 ${v ? '껐습니다 — 쓸 항목만 다시 켜고' : '켰습니다 —'} [저장]을 눌러 주세요.`, 5000); } }))); }
   if (CF.rows.length) quick.append(el('button', { class: 'btn danger sm', type: 'button', text: '전체 비우기', onclick: () => { if (!confirm(`${names[kind]} ${CF.rows.length}개를 모두 지울까요?\n([저장]을 눌러야 실제로 반영됩니다)`)) return; CF.rows = []; CF.grp = ''; cfTouch(); renderConfig(); } }));
   if (quick.childElementCount) tools.append(quick);
 

@@ -31,7 +31,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await p.screenshot({ path: '/tmp/work/tally.png' });
     // [1.7.4] 이 영역의 체크만 모두 지우기 — 항목 설정은 그대로
     const items0 = await p.evaluate(() => State.data.chk.behavior.items.length), subj0 = (await p.evaluate(() => { const a = Cur.area; Cur.area = 'subject'; const c = tallyCounts(); Cur.area = a; return c; }));
-    p.once('dialog', d => d.accept()); await p.click('#btnClearArea'); await t.idle(); await wait(200);
+    await p.click('#btnClearArea'); await t.idle(); await wait(200);
     r = await rows();
     ok(r.every(x => x.n === 0) && await p.evaluate(() => State.data.chk.behavior.items.length) === items0, '[행동특성 체크 모두 지우기]: 체크만 0이 되고 문구 목록은 그대로', r.map(x => x.n));
     ok(JSON.stringify(await p.evaluate(() => { const a = Cur.area; Cur.area = 'subject'; const c = tallyCounts(); Cur.area = a; return c; })) === JSON.stringify(subj0) && subj0.some(x => x > 0), '다른 영역(교과)의 체크는 건드리지 않음', subj0);

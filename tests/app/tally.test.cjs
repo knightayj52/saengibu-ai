@@ -48,6 +48,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const shown = await p.locator('#checkBody .acc').count();
     await t.go('config'); await p.locator('#v-config .tabs button', { hasText: '창체 활동' }).first().click(); await wait(200);
     ok(all >= 10 && shown === 2 && await p.evaluate(() => CF.rows.length) === all, '[모두 사용 끄기] 뒤 두 개만 켜고 저장: 관찰 체크에는 2개만, 항목 설정에는 예시가 모두 남음', [all, shown]);
+    // [1.7.6] 항목을 모두 비우고 저장하면 관찰 체크 화면의 옛 항목도 사라지고, 새로 넣으면 새 항목으로 바뀜
+    await p.locator('#v-config button', { hasText: '전체 비우기' }).click(); await wait(100); await p.click('#cfSave'); await t.idle(); await wait(500);
+    const actTab = async () => { await t.go('check'); await p.click('#modeItem'); await p.locator('#areaTabs button', { hasText: '창체' }).click(); await wait(300); };
+    await actTab();
+    ok(await p.locator('#checkBody .acc').count() === 0 && t.dialogs.some(x => /예전 항목 2개도 지울까요/.test(x)), '창체 활동을 모두 비우고 저장하면 관찰 체크 화면의 예전 항목도 사라짐 (확인을 한 번 받음)', [await p.locator('#checkBody').innerText(), t.dialogs.slice(-3)]);
+    await t.go('config'); await p.locator('#v-config .tabs button', { hasText: '창체 활동' }).first().click(); await wait(200);
+    await p.evaluate(() => { CF.rows = [['자율활동', '우리 반 텃밭 가꾸기', '모둠별로 텃밭을 가꿈', ''], ['동아리활동', '미디어 동아리', '영상을 만듦', '']]; cfTouch(); renderConfig(); });
+    await p.click('#cfSave'); await t.idle(); await wait(500); await actTab();
+    if (await p.locator('#checkBody button', { hasText: /체크 시트 만들기|체크 시트에 반영/ }).count()) { await p.locator('#checkBody button', { hasText: /체크 시트 만들기|체크 시트에 반영/ }).click(); await t.idle(); await wait(300); }
+    const namesNow = await p.locator('#checkBody .acc .acct').allInnerTexts();
+    ok(namesNow.length === 2 && /텃밭/.test(namesNow.join()) && /미디어/.test(namesNow.join()), '새 활동을 넣고 저장하면 관찰 체크 화면이 새 활동으로 바뀜', namesNow);
     ok(!t.errs.length, '콘솔 오류 없음', t.errs); await t.close(); total += fails();
   } catch (e) { total++; console.log('\n✗ 테스트 중단: ' + (e.stack || e.message)); }
   await stop();

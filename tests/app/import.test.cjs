@@ -11,7 +11,7 @@ const cfg = f => f.grid('교과평가설정', 30, 7).slice(3).filter(r => r[2] |
       const t = await setup({ check: false }), { p } = t;
       const r = await p.evaluate(() => {
         const L = '▪ 여러 지역의 문제에 대해 살펴봄. 우리 지역에서 해결해야 하는 문제를 조사하여 친구들과 함께 해결하고 싶은 문제를 한 가지 정함. 문제를 해결하기 위한 방안을 생각해서 실천해 본 후에 느낀 점을 말함.\n⇒(활동 보고서) 우리 지역의 문제를 조사해서 문제의 원인을 파악하고 합리적인 해결 방안을 제시한 후에 실천하는 과정 모두를 평가함. 생각한 해결 방안을 실제로 실천에 옮기는 과정을 관찰하여 평가에 반영함.\n1. 우리 지역의 문제를 조사해서 한 가지를 선택해 봅시다.\n② 길이 3.5 cm인 선분을 그려 봅시다.';
-        const sc = lessonScenes(L), picks = [...Array(24)].map((_, i) => scenePick(sc.length, i).join('')), use = {}; picks.forEach(x => x.split('').forEach(c => { use[c] = (use[c] || 0) + 1; }));
+        const sc = lessonScenesRaw(L), picks = [...Array(24)].map((_, i) => scenePick(sc.length, i).join('')), use = {}; picks.forEach(x => x.split('').forEach(c => { use[c] = (use[c] || 0) + 1; }));
         const big = [...Array(40)].map((_, i) => `국어 수행평가 기준안 ${i}\n| 단원명 | ${i}단원 ` + '가'.repeat(900) + ` |\n| 성취기준 | [4국0${i % 9}-0${i % 5}] 글을 읽는다. |\n평가지 ${i} 문항을 풀어 봅시다.`).join('\n'), ch = importChunks(big);
         const table = ['| 과목 | 성취기준 | 상 | 중 | 하 |', '| --- | --- | --- | --- | --- |'].concat([...Array(300)].map((_, i) => `| 국어 | [4국01-0${i % 9}] ${'나'.repeat(150)} | 상${i} | 중${i} | 하${i} |`)).join('\n'), ch2 = importChunks(table);
         return { sc, one: lessonScenes('2. 지역문제를 해결하고 지역을 알리는 노력 - 우리 지역의 문제를 조사하고 해결하기'),
@@ -26,7 +26,7 @@ const cfg = f => f.grid('교과평가설정', 30, 7).slice(3).filter(r => r[2] |
           salvage: [parseJsonArray('[{"a":1},{"b":2},{"c":"잘린').length, parseJsonArray('```json\n[{"a":1}]\n```').length],
           lead: evidenceFlags('도시에서의 삶의 모습을 이끌어 냄. 모둠을 이끌며 면밀히 조사함.', { kind: 'subject', items: [{ domain: '', criteria: '도시의 특징을 조사한다.', lesson: '', memo: '' }], trait: '' }).map(f => f.words.join()) };
       });
-      ok(r.sc.length === 5 && !r.sc.some(s => /평가함|평가에 반영/.test(s)) && r.sc[3] === '우리 지역의 문제를 조사해서 한 가지를 선택해 봅시다.' && r.sc[4] === '길이 3.5 cm인 선분을 그려 봅시다.', '수업 활동을 장면으로 나눔: 문장·줄 단위, 글머리·번호는 떼고, 교사의 평가 방법 문장은 뺌 (소수점은 끊지 않음)', r.sc);
+      ok(r.sc.length === 5 && !r.sc.some(s => /평가함|평가에 반영/.test(s)) && r.sc[3] === '우리 지역의 문제를 조사해서 한 가지를 선택해 봅시다.' && r.sc[4] === '길이 3.5 cm인 선분을 그려 봅시다.', '수업 활동을 조각으로 나눔: 문장·줄 단위, 글머리·번호는 떼고, 교사의 평가 방법 문장은 뺌 (소수점은 끊지 않음) — 문항 꼴(~봅시다)은 장면으로 쓸 때 빠짐', r.sc);
       ok(r.one.length === 1, '한 문장짜리 수업 활동은 나누지 않음', r.one);
       ok(r.paren.length === 3 && r.paren[0] === '이야기를 듣고 경험을 떠올리며 자신의 생각을 말해 봄.' && r.paren[2] === '글쓴이에 대한 자신의 의견을 친구들과 나누며 서로의 의견을 평가함', '"단원명 (교수학습 내용)" 꼴: 단원명은 떼고 괄호 안 문장을 장면으로 — 학생이 한 "평가함"은 장면으로 남김', r.paren);
       ok(r.comma[0].length === 3 && r.comma[1].length === 1 && r.comma[2].length === 1 && /조사한 뒤/.test(r.comma[2][0]), '쉼표로 늘어놓은 활동 목록은 장면으로 나누고, "인구, 교통, 산업"처럼 낱말을 늘어놓은 문장은 나누지 않음 · 괄호 앞이 긴 문장이면 단원명으로 보지 않음', r.comma);
@@ -151,7 +151,7 @@ const cfg = f => f.grid('교과평가설정', 30, 7).slice(3).filter(r => r[2] |
       const used = kor.map(c => scenes.map((s, i) => c.includes(s) ? i : '').join(''));
       ok(kor.length === 6 && kor.every(c => /가운데 이 학생의 글에 쓸 장면: /.test(c)) && used.every(u => u.length === 2), '장면이 4개인 성취기준: 학생마다 그 가운데 2개만 받음 (나머지 장면은 AI에게 보내지 않음)', used);
       ok(new Set(used).size >= 4 && used.every((u, i) => !i || u !== used[i - 1]) && scenes.every((s, i) => used.some(u => u.includes(String(i)))), '6명이 받은 장면 조합이 4가지 이상, 옆 번호 학생과 다르고, 모든 장면이 누군가에게 쓰임', used);
-      ok(kor.every(c => /장면을 따로 고르지 말고 거기 적힌 장면을 쓸 것/.test(c) && /두 번째부터는 다른 말로 바꾸지 말고 빼고 쓸 것/.test(c) && /서술문에 없는 꾸밈말을 절마다 하나씩 붙이지 말 것/.test(c) && /서로 다른 꾸밈말[^\n]*빼지 말 것/.test(c) && /110자를 넘기지 말 것/.test(c) && /절을 잇는 것은 두 번까지만/.test(c)), '프롬프트에 "받은 장면만 쓸 것"과 "같은 꾸밈말은 한 번만 — 바꾸지 말고 빼기, 절마다 붙이지 않기" 지시가 들어감');
+      ok(kor.every(c => /장면을 따로 고르지 말고 거기 적힌 장면을 쓸 것/.test(c) && /두 번째부터는 다른 말로 바꾸지 말고 빼고 쓸 것/.test(c) && /서술문에 없는 꾸밈말을 절마다 하나씩 붙이지 말 것/.test(c) && /서로 다른 꾸밈말[^\n]*빼지 말 것/.test(c) && /110자를 넘기지 말 것/.test(c) && /절을 잇는 것은 두 번까지만/.test(c) && /장면을 빼고 서술문의 행동만 쓸 것/.test(c) && /목록에 적힌 번호 순서대로 쓸 것/.test(c)), '프롬프트에 "받은 장면만 쓸 것"과 "같은 꾸밈말은 한 번만 — 바꾸지 말고 빼기, 절마다 붙이지 않기" 지시가 들어감');
       ok(math.length === 6 && math.every(c => /이 성취기준으로 한 수업 활동\(반 전체 공통\): 수 모형으로 받아올림을 알아봄/.test(c) && !/이 학생의 글에 쓸 장면/.test(c)), '장면이 하나뿐인 성취기준은 예전처럼 그대로 보냄');
       ok(cfg(f).some(r => r[6] === scenes.join(' ')), '설정 시트의 수업 활동 원문은 그대로 (나누는 것은 AI로 보낼 때만)');
       // 결과 화면에서 과목 전체를 다시 만들 때도 장면이 고르게 갈림

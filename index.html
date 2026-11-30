@@ -182,6 +182,15 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 .accb{padding:0 12px 12px}
 .accb .ct{font-size:13px;color:var(--sub);margin-bottom:6px}
 .gridhd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 8px}
+.tally{position:fixed;right:10px;top:96px;z-index:30;width:176px;max-height:calc(100vh - 120px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 22px rgba(28,35,64,.12);font-size:13px}
+.tally summary{cursor:pointer;font-weight:800;padding:9px 12px;position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line)}
+.tally .tl{padding:6px 10px 2px}.tally .tr{display:flex;align-items:center;gap:6px;padding:3px 2px;border-bottom:1px dashed #eef0f6}
+.tally .tr .n{flex:none;width:18px;font-size:11.5px;color:var(--sub);text-align:right}.tally .tr .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tally .tr b{flex:none;min-width:22px;text-align:center;border-radius:99px;padding:1px 6px;background:#e6eaff;color:var(--navy)}
+.tally .tr.zero b{background:#fde8e8;color:#b42323}.tally .tr.low b{background:#fff1d6;color:#8a5a00}
+.tally .tf{padding:6px 12px 10px;color:var(--sub);font-size:12px}
+@media (min-width:1000px){#v-check.with-tally{padding-right:192px}}
+@media (max-width:999px){.tally{top:auto;bottom:10px;max-height:60vh}}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
 .sb{display:flex;align-items:center;gap:5px;font:inherit;font-size:14px;min-height:42px;border:1.5px solid #d5d9e8;background:#fff;color:var(--ink);border-radius:9px;padding:6px 8px;cursor:pointer;text-align:left}
 .sb .n{flex:none;font-size:11.5px;color:var(--sub);min-width:14px}
@@ -603,6 +612,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
       <div class="tabs" id="areaTabs" role="tablist"></div>
     </div>
     <div class="card" id="checkBody"></div>
+    <details class="tally" id="tally" hidden><summary>학생별 체크 수</summary><div id="tallyBody"></div></details>
   </section>
 
   <!-- AI 생성 -->
@@ -708,7 +718,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 
 /* ───────── 1. 앱 설정 ───────── */
 const CONFIG = {
-  VERSION: 'web 1.7.2',
+  VERSION: 'web 1.7.3',
   CLIENT_ID: '522445423766-m3cop5vh489598e0hkefumd0r202tncp.apps.googleusercontent.com',
   PICKER_KEY: 'AIzaSyDuMaSWfi7yfybCUJnUvghOcirBA5JzXoE',
   APP_ID: '522445423766',                                   // Cloud 프로젝트 번호 (Picker가 고른 파일에 drive.file 권한을 붙이는 데 필요)
@@ -3103,7 +3113,26 @@ const countFor = (k, si) => editable(k) ? State.data.chk[k].items.filter(it => i
 const cellRef = (k, row, si) => a1(CHK[k].check, colLetter(CHK[k].firstCol + si) + row);
 const stuLabel = st => (S(st.num) !== '' ? st.num + '. ' : '') + st.name;
 const uniq = arr => arr.filter((v, i) => arr.indexOf(v) === i);
-function setBool(kind, it, si, v) { if (it.vals[si] !== v) { it.vals[si] = v; Saver.put(cellRef(kind, it.row, si), v); } }
+function setBool(kind, it, si, v) { if (it.vals[si] !== v) { it.vals[si] = v; Saver.put(cellRef(kind, it.row, si), v); tallySoon(); } }
+/* ── [1.7.3] 학생별 체크 수 (항목별 보기) ── 여러 명을 한 번에 체크할 때 누가 몇 개 받았는지 바로 보이게 */
+let _tallyT = 0, _tallyInit = false;
+function tallySoon() { if (_tallyT) return; _tallyT = setTimeout(() => { _tallyT = 0; paintTally(); }, 0); }
+function tallyCounts() {
+  const d = State.data, k = Cur.area, c = d && d.chk && d.chk[k]; if (!c) return null;
+  const of = k === 'subject' ? si => c.groups.filter(g => g.subject === Cur.subj && levelOf(g, si)).length : si => c.items.filter(it => it.vals[si]).length;
+  return d.list.map((st, si) => of(si));
+}
+function paintTally() {
+  const box = $('tally'), sec = $('v-check'), cnt = Cur.mode === 'item' && State.data && State.data.list.length ? tallyCounts() : null;
+  box.hidden = !cnt; sec.classList.toggle('with-tally', !!cnt); if (!cnt) return;
+  if (!_tallyInit) { _tallyInit = true; box.open = window.innerWidth >= 1000; }
+  const body = $('tallyBody'), k = Cur.area, max = Math.max.apply(null, cnt), min = Math.min.apply(null, cnt), avg = cnt.reduce((a, b) => a + b, 0) / cnt.length;
+  body.textContent = '';
+  const rows = el('div', { class: 'tl' });
+  State.data.list.forEach((st, si) => rows.append(el('div', { class: 'tr' + (!cnt[si] ? ' zero' : max - cnt[si] >= 2 && cnt[si] === min ? ' low' : '') }, [el('span', { class: 'n', text: S(st.num) }), el('span', { class: 'nm', text: st.name }), el('b', { text: String(cnt[si]) })])));
+  body.append(el('div', { class: 'tf', text: (k === 'subject' ? (Cur.subj || '교과') + ' 성취기준' : k === 'activity' ? '창체 활동' : '행동특성 문구') + ' 기준' }), rows,
+    el('div', { class: 'tf', text: `평균 ${avg.toFixed(1)}개 · 가장 적음 ${min} · 가장 많음 ${max}` + (cnt.some(x => !x) ? ` · 0개 ${cnt.filter(x => !x).length}명` : '') }));
+}
 // 교과: 한 성취기준에 수준 하나만 (lv = '상'|'중'|'하'|null)
 function setLevel(g, si, lv) { g.items.forEach(x => setBool('subject', x, si, x.level === lv)); }
 const levelOf = (g, si) => { const x = g.items.find(it => it.vals[si]); return x ? x.level : null; };
@@ -3149,7 +3178,7 @@ async function runRebuild(kind, byName, okMsg) {
 }
 function renderArea() {
   const d = State.data, k = Cur.area, c = d.chk[k], cfg = d.cfg[k], body = $('checkBody'), si = Cur.stu, st = d.list[si], K = CHK[k];
-  body.textContent = '';
+  body.textContent = ''; tallySoon();
   const cfgName = SHEET_NAMES[K.config], hasCfg = !!State.sheet.map[K.config];
   if (!c) {
     if (!cfg || !cfg.length) body.append(notice(`${K.label} 항목이 아직 없습니다. 먼저 [항목 설정] 화면에서 ${k === 'subject' ? '과목과 성취기준을' : k === 'activity' ? '활동을' : '문구를'} 입력해 주세요.`, '📋 항목 설정으로', () => { CF.kind = k; CF.rows = null; show('config'); }));

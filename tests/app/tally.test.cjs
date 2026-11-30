@@ -1,0 +1,38 @@
+// web 1.7.3 회귀 테스트 — 항목별 보기의 "학생별 체크 수" 창
+// 실행: node tests/app/tally.test.cjs
+const { setup, stop, makeChecker } = require('./harness.cjs');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  let total = 0;
+  try {
+    const { ok, fails } = makeChecker('학생별 체크 수: 항목별 보기에서 누가 몇 개 체크됐는지 바로 보임');
+    const t = await setup({}), { p } = t;
+    await p.setViewportSize({ width: 1400, height: 900 });
+    await t.go('check');
+    ok(await p.locator('#tally').isHidden(), '학생별 보기에서는 보이지 않음');
+    await p.click('#modeItem'); await wait(100);
+    const rows = () => p.locator('#tallyBody .tr').evaluateAll(els => els.map(e => ({ n: +e.querySelector('b').innerText, cls: e.className })));
+    const expect = () => p.evaluate(() => tallyCounts());
+    let r = await rows();
+    ok(await p.locator('#tally').isVisible() && r.length === await p.evaluate(() => State.data.list.length) && JSON.stringify(r.map(x => x.n)) === JSON.stringify(await expect()), '항목별 보기로 바꾸면 학생 수만큼 줄이 나오고 지금 과목의 체크 수와 같음', r.map(x => x.n));
+    await p.locator('#areaTabs button', { hasText: '행동특성' }).click(); await wait(100);
+    if (await p.locator('#checkBody button', { hasText: '체크 시트 만들기' }).count()) { await p.locator('#checkBody button', { hasText: '체크 시트 만들기' }).click(); await t.idle(); await p.waitForSelector('#checkBody .acch'); await wait(200); }
+    const before = (await rows()).map(x => x.n);
+    await p.locator('#checkBody .acch').first().click(); await wait(100);
+    const open = p.locator('#checkBody .acc.open'), on = await open.locator('.sb.on').count();
+    const btn = open.locator('.sb:not(.on)').first(), idx = await btn.evaluate(e => [...e.parentNode.children].indexOf(e));
+    await btn.click(); await wait(100);
+    r = await rows();
+    ok(r[idx].n === before[idx] + 1 && r.every((x, i) => i === idx || x.n === before[i]), '학생을 누르면 그 학생의 수만 바로 1 늘어남', [before, r.map(x => x.n)]);
+    await open.locator('button', { hasText: '전체 선택' }).click(); await wait(100);
+    r = await rows(); const after = await expect();
+    ok(JSON.stringify(r.map(x => x.n)) === JSON.stringify(after) && r.filter((x, i) => x.n > before[i]).length >= r.length - on - 1, '[전체 선택]을 눌러도 모두 바로 반영', r.map(x => x.n));
+    ok(/평균 [\d.]+개 · 가장 적음 \d+ · 가장 많음 \d+/.test(await p.locator('#tallyBody').innerText()) && /행동특성 문구 기준/.test(await p.locator('#tallyBody').innerText()), '아래에 평균·가장 적음·가장 많음, 위에 무엇을 센 것인지 표시');
+    await p.screenshot({ path: '/tmp/work/tally.png' });
+    await p.click('#modeStudent'); await wait(100);
+    ok(await p.locator('#tally').isHidden(), '학생별 보기로 돌아가면 사라짐');
+    ok(!t.errs.length, '콘솔 오류 없음', t.errs); await t.close(); total += fails();
+  } catch (e) { total++; console.log('\n✗ 테스트 중단: ' + (e.stack || e.message)); }
+  await stop();
+  console.log(total ? `\n실패 ${total}건` : '\n학생별 체크 수 테스트 모두 통과'); process.exit(total ? 1 : 0);
+})();

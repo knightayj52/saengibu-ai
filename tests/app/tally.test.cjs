@@ -29,6 +29,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok(JSON.stringify(r.map(x => x.n)) === JSON.stringify(after) && r.filter((x, i) => x.n > before[i]).length >= r.length - on - 1, '[전체 선택]을 눌러도 모두 바로 반영', r.map(x => x.n));
     ok(/평균 [\d.]+개 · 가장 적음 \d+ · 가장 많음 \d+/.test(await p.locator('#tallyBody').innerText()) && /행동특성 문구 기준/.test(await p.locator('#tallyBody').innerText()), '아래에 평균·가장 적음·가장 많음, 위에 무엇을 센 것인지 표시');
     await p.screenshot({ path: '/tmp/work/tally.png' });
+    // [1.7.4] 이 영역의 체크만 모두 지우기 — 항목 설정은 그대로
+    const items0 = await p.evaluate(() => State.data.chk.behavior.items.length), subj0 = (await p.evaluate(() => { const a = Cur.area; Cur.area = 'subject'; const c = tallyCounts(); Cur.area = a; return c; }));
+    p.once('dialog', d => d.accept()); await p.click('#btnClearArea'); await t.idle(); await wait(200);
+    r = await rows();
+    ok(r.every(x => x.n === 0) && await p.evaluate(() => State.data.chk.behavior.items.length) === items0, '[행동특성 체크 모두 지우기]: 체크만 0이 되고 문구 목록은 그대로', r.map(x => x.n));
+    ok(JSON.stringify(await p.evaluate(() => { const a = Cur.area; Cur.area = 'subject'; const c = tallyCounts(); Cur.area = a; return c; })) === JSON.stringify(subj0) && subj0.some(x => x > 0), '다른 영역(교과)의 체크는 건드리지 않음', subj0);
     await p.click('#modeStudent'); await wait(100);
     ok(await p.locator('#tally').isHidden(), '학생별 보기로 돌아가면 사라짐');
     ok(!t.errs.length, '콘솔 오류 없음', t.errs); await t.close(); total += fails();

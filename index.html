@@ -718,7 +718,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 
 /* ───────── 1. 앱 설정 ───────── */
 const CONFIG = {
-  VERSION: 'web 1.7.3',
+  VERSION: 'web 1.7.4',
   CLIENT_ID: '522445423766-m3cop5vh489598e0hkefumd0r202tncp.apps.googleusercontent.com',
   PICKER_KEY: 'AIzaSyDuMaSWfi7yfybCUJnUvghOcirBA5JzXoE',
   APP_ID: '522445423766',                                   // Cloud 프로젝트 번호 (Picker가 고른 파일에 drive.file 권한을 붙이는 데 필요)
@@ -3203,7 +3203,14 @@ function renderArea() {
   if (Cur.mode === 'student') body.append(el('div', { class: 'trait' }, [el('label', { for: 'traitBox' }, [`${st.name} · ${K.label} 개인 특성 `, el('small', { text: '(선택 · 문장에 반영됩니다)' })]),
     el('textarea', { id: 'traitBox', rows: 2, value: st.t[K.traitIdx], onchange: e => { st.t[K.traitIdx] = e.target.value; Saver.put(a1('STUDENTS', K.traitCol + st.row), e.target.value); } })]));
   if (!c.items.length) { body.append(el('p', { class: 'muted', text: '체크할 항목이 없습니다.' })); return; }
-  if (Cur.mode === 'item') { if (k === 'subject') itemSubject(body, c); else if (k === 'activity') itemActivity(body, c); else itemBehavior(body, c); }
+  if (Cur.mode === 'item') { if (k === 'subject') itemSubject(body, c); else if (k === 'activity') itemActivity(body, c); else itemBehavior(body, c);
+    // [1.7.4] 이 영역의 체크만 모두 지우기 — 항목 설정(활동·문구·성취기준)은 그대로 둠
+    const its = k === 'subject' ? [].concat(...c.groups.filter(g => g.subject === Cur.subj).map(g => g.items)) : c.items, what = k === 'subject' ? `${Cur.subj} 과목` : K.label;
+    body.append(el('p', { class: 'row', style: 'margin:18px 0 0;justify-content:flex-end' }, [
+      el('button', { type: 'button', class: 'btn danger sm', id: 'btnClearArea', text: `${what} 체크 모두 지우기`, onclick: () => {
+        const cnt = its.reduce((a, it) => a + it.vals.filter(Boolean).length, 0); if (!cnt) { toast(`${what}에는 지울 체크가 없습니다.`); return; }
+        if (!confirm(`${what}의 체크 ${cnt}개를 모든 학생에게서 지웁니다.\n\n· 항목 설정의 ${k === 'subject' ? '성취기준' : k === 'activity' ? '활동' : '문구'}은 그대로 남습니다.\n· 이미 만든 문장과 메모는 지우지 않습니다.\n· 되돌릴 수 없습니다. 계속할까요?`)) return;
+        its.forEach(it => { for (let si = 0; si < d.list.length; si++) setBool(k, it, si, false); }); toast(`${what}의 체크를 모두 지웠습니다.`); renderCheck(); } })])); }
   else if (k === 'subject') areaSubject(body, c, si); else if (k === 'activity') areaActivity(body, c, si); else areaBehavior(body, c, si);
 }
 // 고르기 칩 줄 — values 중 하나(또는 '' = 전체)를 Cur[field]에 넣고 다시 그림

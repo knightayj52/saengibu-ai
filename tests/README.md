@@ -15,6 +15,7 @@ node tests/app/import.test.cjs        # 문서에서 가져오기: 기준안·�
 node tests/app/style.test.cjs         # 문장 묶기(성취기준마다 한 문장씩 끊기는 글 잇기)·글 끝 마침표 선택
 node tests/app/spell.test.cjs         # 맞춤법 제안: 묶어 확인·앱이 거르기·고른 것만 반영·검토 표시 유지
 node tests/app/tally.test.cjs         # 항목별 보기의 학생별 체크 수 창
+node tests/app/prev.test.cjs          # 1학기 글에 이어 쓰기: 나이스 엑셀 불러오기·덧붙이기·기본 미전송
 node tests/app/postprocess.test.cjs   # 생성 문장 후처리(명사형 변환)·문체 검사·비정상 답 판별·이름 가리기·한도 응답 읽기·문장 잇기
 node tests/app/claude.test.cjs        # AI 선택: 설정에서 Claude로 바꾸기·Claude로 생성·크레딧 부족/키 오류/한도 대응·PDF·사진 변환
 node tests/neis-browser.test.cjs      # 나이스 입력 도우미(확장 프로그램)

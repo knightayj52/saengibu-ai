@@ -131,6 +131,11 @@ const { open, stop } = require('./harness.cjs');
       const pos = ['배움의 중심이 자기 자신임을 잘 알고, 매 시간 바른 자세로 집중하며 적극적으로 참여함.', '예상치 못한 어려움에도 여러 방법을 탐색하며 끝까지 해결하려는 끈기가 있음.', '어려움을 겪는 친구를 먼저 돕고 배려하며 나눔을 실천하는 따뜻한 마음이 돋보임.', '실수를 두려워하지 않고 배움의 기회로 받아들이는 긍정적인 마음이 있음.', '다른 사람의 아이디어를 경청하고 필요 시 적극적으로 채택함.', '해야 할 일을 미루지 않고 계획을 세워 실천하며 자신의 생활을 성실히 관리함.'];
       const badG = grow.filter(x => !isGrowthPhrase(x)), badP = pos.filter(x => isGrowthPhrase(x));
       if (badG.length || badP.length) { fail++; log.push('✗ 행동특성 문구 색 판별 ' + JSON.stringify([badG, badP])); } }
+    // ⑨-5 [1.8.4] 1학기 글의 마무리 문장 찾기·옮기기
+    { const A = '수업에 집중함. 친구를 도움.', C = '앞으로도 성장을 이어 갈 것으로 기대됨.', D = '꾸준히 발전하는 모습이 인상적임.';
+      const t1 = prevTail(A + ' ' + C), t2 = prevTail(A + ' ' + C + ' ' + D), t3 = prevTail(A), t4 = prevTail(C), t5 = prevTail('발전이 기대됨. ' + A + ' 책을 즐겨 읽음.');
+      if (!t1 || t1.head !== A || t1.tail !== C || !t2 || t2.tail !== C + ' ' + D || t3 || t4 || t5) { fail++; log.push('✗ 마무리 문장 찾기 ' + JSON.stringify([t1, t2, t3, t4, t5])); }
+      if (prevJoin(A + ' ' + C, '맡은 일을 해냄', 'behavior') !== A + ' 맡은 일을 해냄. ' + C || prevJoin(A + ' ' + C, '맡은 일을 해냄.', 'activity') !== A + ' ' + C + ' 맡은 일을 해냄.' || prevJoin(A, '맡은 일을 해냄.', 'behavior') !== A + ' 맡은 일을 해냄.' || prevJoin(A + ' ' + C, '', 'behavior') !== A + ' ' + C) { fail++; log.push('✗ 마무리 문장 옮겨 붙이기 ' + prevJoin(A + ' ' + C, '맡은 일을 해냄', 'behavior')); } }
     { const ta = (inp, want) => { const got = trimAdverbs(inp); if (got !== want) { fail++; log.push(['✗ 꾸밈말 줄이기\n   입력:', inp, '\n   기대:', want, '\n   실제:', got].join(' ')); } };
       ta('꺾은선그래프로 정확하게 나타내고 여러 사실을 찾음. 마름모로 정확하게 구분하며 성질을 바르게 설명함. 문제를 능숙하게 풀며, 덧셈과 뺄셈을 능숙하게 하며 크기를 정확하게 비교함.', '꺾은선그래프로 정확하게 나타내고 여러 사실을 찾음. 마름모로 구분하며 성질을 바르게 설명함. 문제를 능숙하게 풀며, 덧셈과 뺄셈을 능숙하게 하며 크기를 비교함.');
       ta('원리를 정확히 이해함. 도형을 정확하게 구분함. 크기를 정확히 비교함.', '원리를 정확히 이해함. 도형을 구분함. 크기를 비교함.');

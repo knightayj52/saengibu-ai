@@ -28,6 +28,15 @@ const texts = (f, title) => f.grid(title, 20, 8).slice(3).filter(r => r[0]);
     ok(/행동특성 6명/.test(msg) && /명단에 없는 이름 1명[^:]*: 전학생/.test(msg), '나이스 엑셀에서 성명·글 칸을 찾아 명단의 6명만 불러오고, 명단에 없는 이름은 알려 줌', msg);
     ok(tab[2].join('|') === '영역|이름|1학기 글' && tab.slice(3).filter(r => r[0] === '행동특성' && r[2]).length === 6 && tab[3][1] === '김가람' && !/2023999/.test(store) && !/전학생/.test(store) && !local.length, '시트의 "📎1학기기록" 탭에 영역·이름·글만 저장 — 학생개인번호와 명단에 없는 학생은 저장하지 않고, 브라우저에는 남기지 않음', [tab.slice(2, 5).map(r => r.slice(0, 2)), local]);
     ok(/1명은 남은 분량이 거의 없어/.test(await p.locator('#prevStat').innerText()), '남은 분량이 거의 없는 학생 수를 미리 알려 줌', await p.locator('#prevStat').innerText());
+    // [1.8.4] 체크하면서 1학기 글 보기 (학생별 보기 맨 위 / 항목별 보기의 체크 수 창)
+    await t.go('check'); await p.click('#modeStudent'); await p.locator('#areaTabs button', { hasText: '행동특성' }).click(); await wait(200);
+    ok(/1학기 글/.test(await p.locator('#checkBody .prevpeek summary').innerText()) && (await p.locator('#checkBody .prevpeek').innerText()).indexOf(S1) !== -1, '관찰 체크(학생별): 그 학생의 1학기 글이 체크 항목 위에 보임');
+    await p.click('#modeItem'); await wait(200); await p.locator('#tallyBody .tr').nth(2).click(); await wait(150);
+    ok(await p.locator('#tally .prevpeek').count() === 1 && /박다온 학생의 1학기 글/.test(await p.locator('#tally .prevpeek summary').innerText()), '관찰 체크(항목별): 체크 수 창에서 이름을 누르면 그 학생의 1학기 글이 보임');
+    await p.click('#modeStudent'); await wait(100);
+    // 마무리 문장으로 끝나는 1학기 글: 한 명만 바꿔 둠
+    await p.evaluate(async s1 => { const o = PREV.load(); o.data.behavior['최라온'].base = Array(6).fill(s1).join(' ') + ' 이러한 노력으로 앞으로도 꾸준한 성장을 이어 갈 것으로 기대됨.'; await PREV.save(o); }, S1);
+    await toGen('behavior');
     const c0 = t.gem.calls.length; await run();
     const calls = t.gem.calls.slice(c0).filter(c => /행동특성 선택 항목/.test(c)), br = texts(f, '행동특성결과'), by = nm => (br.find(r => r[0] === nm) || [])[3] || '';
     ok(br.length === 6 && calls.length === 5 && calls.every(c => /이어 붙일 문장만 쓸 것/.test(c) && c.indexOf(S1) === -1 && /그 글은 여기에 보여 주지 않음/.test(c)), '한도에 찬 1명은 AI를 부르지 않고, 나머지 5명은 "이어 붙일 문장만" 지시를 보냄 — 기본 설정에서는 1학기 글을 AI로 보내지 않음', [br.length, calls.length]);
@@ -35,10 +44,12 @@ const texts = (f, title) => f.grid(title, 20, 8).slice(3).filter(r => r[0]);
     ok(full === Array(13).fill(S1).join(' '), '한도에 찬 학생: 1학기 글 그대로', full.slice(-40));
     ok(tight === Array(12).fill(S1).join(' ') + ' 맡은 일을 끝까지 해냄. 모둠 토의에서 친구의 말을 끝까지 듣고 생각을 보탬.' && Buffer.byteLength(tight) <= 1500, '남은 분량이 적은 학생: 들어가는 문장까지만 덧붙임 (1500 byte 이내)', [tight.slice(-60), Buffer.byteLength(tight)]);
     ok(roomy === Array(6).fill(S1).join(' ') + ' ' + ADD, '넉넉한 학생: 1학기 글은 한 글자도 바뀌지 않고 그 뒤에 2학기 글이 붙음', roomy.slice(-90));
+    ok(by('최라온') === Array(6).fill(S1).join(' ') + ' ' + ADD + ' 이러한 노력으로 앞으로도 꾸준한 성장을 이어 갈 것으로 기대됨.', '1학기 글이 "…기대됨"으로 끝나면: 그 마무리 문장은 글 맨 끝으로 가고 2학기 글이 그 앞에 들어감 (문장은 그대로)', by('최라온').slice(-120));
     await t.go('result'); await p.evaluate(() => { RV.kind = 'behavior'; renderResults(); }); await wait(300);
     const cards = await p.locator('#resBody .rcard').evaluateAll(els => els.map(e => ({ name: e.querySelector('.rhead b').innerText, note: (e.querySelector('.prevnote') || {}).innerText || '', tags: [...e.querySelectorAll('.rhead .tag')].map(x => x.innerText), chip: e.querySelector('.bchip').className })));
     const cd = nm => cards.find(c => c.name === nm);
     ok(/1학기 글 그대로입니다/.test(cd('박다온').note) && /새로 덧붙인 글: 모둠 토의에서/.test(cd('박다온').note) && cd('박다온').tags.some(x => /1학기 글 \+ 덧붙임/.test(x)) && /남은 분량이 없어/.test(cd('김가람').note), '결과 카드: 어디까지가 1학기 글이고 무엇을 덧붙였는지 보여 줌', cd('박다온'));
+    ok(/마무리 문장\("[^"]*기대됨\."\)만 글 끝으로 옮겼습니다/.test(cd('최라온').note) && /새로 덧붙인 글: 모둠 토의에서[^(]*정리함\. \(/.test(cd('최라온').note), '마무리 문장을 옮긴 글: 카드에 그 사실과 덧붙인 글만 따로 보여 줌', cd('최라온').note);
     ok(cards.every(c => !/bad|long/.test(c.chip) && !c.tags.some(x => /목표보다 김|상한 초과|근거 확인/.test(x))), '1학기 글 때문에 "목표보다 김·근거 확인" 표시가 붙지 않음 (점검은 덧붙인 글만)', cards.map(c => c.tags));
     // 맞춤법 확인도 덧붙인 글만 보냄
     const c1 = t.gem.calls.length; await p.click('#btnSpell'); await p.waitForFunction(() => !SPELL.running, null, { timeout: 30000 }); await t.idle(); await wait(200);

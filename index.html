@@ -189,7 +189,8 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 .tally .tr b{flex:none;min-width:22px;text-align:center;border-radius:99px;padding:1px 6px;background:#e6eaff;color:var(--navy)}
 .tally .tr.zero b{background:#fde8e8;color:#b42323}.tally .tr.low b{background:#fff1d6;color:#8a5a00}
 .tally .tf{padding:6px 12px 10px;color:var(--sub);font-size:12px}
-@media (min-width:1000px){#v-check.with-tally{padding-right:192px}}
+@media (min-width:1000px){#v-check.with-tally{padding-right:192px}#v-check.with-tally-wide{padding-right:372px}}
+.tally.wide{width:356px}.tally .tr.sel{background:#efeaff}
 @media (max-width:999px){.tally{top:auto;bottom:10px;max-height:60vh}}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
 .sb{display:flex;align-items:center;gap:5px;font:inherit;font-size:14px;min-height:42px;border:1.5px solid #d5d9e8;background:#fff;color:var(--ink);border-radius:9px;padding:6px 8px;cursor:pointer;text-align:left}
@@ -719,7 +720,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 
 /* ───────── 1. 앱 설정 ───────── */
 const CONFIG = {
-  VERSION: 'web 1.8.3',
+  VERSION: 'web 1.8.4',
   CLIENT_ID: '522445423766-m3cop5vh489598e0hkefumd0r202tncp.apps.googleusercontent.com',
   PICKER_KEY: 'AIzaSyDuMaSWfi7yfybCUJnUvghOcirBA5JzXoE',
   APP_ID: '522445423766',                                   // Cloud 프로젝트 번호 (Picker가 고른 파일에 drive.file 권한을 붙이는 데 필요)
@@ -3118,6 +3119,15 @@ const cellRef = (k, row, si) => a1(CHK[k].check, colLetter(CHK[k].firstCol + si)
 const stuLabel = st => (S(st.num) !== '' ? st.num + '. ' : '') + st.name;
 const uniq = arr => arr.filter((v, i) => arr.indexOf(v) === i);
 function setBool(kind, it, si, v) { if (it.vals[si] !== v) { it.vals[si] = v; Saver.put(cellRef(kind, it.row, si), v); tallySoon(); } }
+// [1.8.4] 체크하면서 그 학생의 1학기 글을 함께 봄 — 이미 쓴 내용과 겹치지 않게 고르도록
+function prevPeek(kind, name, open) {
+  const o = PREV.load(), keys = kind === 'behavior' ? ['behavior'] : ACTIVITY_AREAS, got = keys.map(k => [k, S(((o.data[k] || {})[name] || {}).base)]).filter(x => x[1]);
+  if (!got.length) return null;
+  const box = el('details', { class: 'msg info prevpeek', style: 'margin:0 0 12px' }); box.open = open !== false;
+  box.append(el('summary', { style: 'cursor:pointer;font-weight:800', text: `📎 ${name} 학생의 1학기 글 — 이미 쓴 내용과 겹치지 않게 체크하세요` }));
+  got.forEach(([k, t]) => box.append(el('p', { style: 'margin:8px 0 0;line-height:1.7' }, [kind === 'activity' ? el('b', { text: PREV_LABEL[k] + ' · ' }) : null, t, el('span', { class: 'muted', text: ` (${_getByteSize(t)} byte)` })])));
+  return box;
+}
 /* ── [1.7.3] 학생별 체크 수 (항목별 보기) ── 여러 명을 한 번에 체크할 때 누가 몇 개 받았는지 바로 보이게 */
 let _tallyT = 0, _tallyInit = false;
 function tallySoon() { if (_tallyT) return; _tallyT = setTimeout(() => { _tallyT = 0; paintTally(); }, 0); }
@@ -3128,12 +3138,16 @@ function tallyCounts() {
 }
 function paintTally() {
   const box = $('tally'), sec = $('v-check'), cnt = Cur.mode === 'item' && State.data && State.data.list.length ? tallyCounts() : null;
-  box.hidden = !cnt; sec.classList.toggle('with-tally', !!cnt); if (!cnt) return;
+  const peek = cnt && Cur.area !== 'subject' && PV.peek ? prevPeek(Cur.area, PV.peek, true) : null;
+  box.hidden = !cnt; sec.classList.toggle('with-tally', !!cnt); sec.classList.toggle('with-tally-wide', !!peek); box.classList.toggle('wide', !!peek); if (!cnt) return;
   if (!_tallyInit) { _tallyInit = true; box.open = window.innerWidth >= 1000; }
   const body = $('tallyBody'), k = Cur.area, max = Math.max.apply(null, cnt), min = Math.min.apply(null, cnt), avg = cnt.reduce((a, b) => a + b, 0) / cnt.length;
   body.textContent = '';
   const rows = el('div', { class: 'tl' });
-  State.data.list.forEach((st, si) => rows.append(el('div', { class: 'tr' + (!cnt[si] ? ' zero' : max - cnt[si] >= 2 && cnt[si] === min ? ' low' : '') }, [el('span', { class: 'n', text: S(st.num) }), el('span', { class: 'nm', text: st.name }), el('b', { text: String(cnt[si]) })])));
+  const hasPrev = nm => k !== 'subject' && !!prevPeek(k, nm, true);
+  State.data.list.forEach((st, si) => rows.append(el('div', { class: 'tr' + (!cnt[si] ? ' zero' : max - cnt[si] >= 2 && cnt[si] === min ? ' low' : '') + (PV.peek === st.name && peek ? ' sel' : ''), style: hasPrev(st.name) ? 'cursor:pointer' : '', title: hasPrev(st.name) ? '누르면 이 학생의 1학기 글을 보여 줍니다' : '', onclick: () => { if (!hasPrev(st.name)) return; PV.peek = PV.peek === st.name ? '' : st.name; box.open = true; paintTally(); } }, [el('span', { class: 'n', text: S(st.num) }), el('span', { class: 'nm', text: (hasPrev(st.name) ? '📎 ' : '') + st.name }), el('b', { text: String(cnt[si]) })])));
+  if (peek) { peek.style.margin = '8px 10px'; body.append(peek); }
+  else if (k !== 'subject' && State.data.list.some(st => hasPrev(st.name))) body.append(el('div', { class: 'tf', text: '📎 이름을 누르면 그 학생의 1학기 글이 보입니다.' }));
   body.append(el('div', { class: 'tf', text: (k === 'subject' ? (Cur.subj || '교과') + ' 성취기준' : k === 'activity' ? '창체 활동' : '행동특성 문구') + ' 기준' }), rows,
     el('div', { class: 'tf', text: `평균 ${avg.toFixed(1)}개 · 가장 적음 ${min} · 가장 많음 ${max}` + (cnt.some(x => !x) ? ` · 0개 ${cnt.filter(x => !x).length}명` : '') }));
 }
@@ -3215,7 +3229,8 @@ function renderArea() {
         const cnt = its.reduce((a, it) => a + it.vals.filter(Boolean).length, 0); if (!cnt) { toast(`${what}에는 지울 체크가 없습니다.`); return; }
         if (!confirm(`${what}의 체크 ${cnt}개를 모든 학생에게서 지웁니다.\n\n· 항목 설정의 ${k === 'subject' ? '성취기준' : k === 'activity' ? '활동' : '문구'}은 그대로 남습니다.\n· 이미 만든 문장과 메모는 지우지 않습니다.\n· 되돌릴 수 없습니다. 계속할까요?`)) return;
         its.forEach(it => { for (let si = 0; si < d.list.length; si++) setBool(k, it, si, false); }); toast(`${what}의 체크를 모두 지웠습니다.`); renderCheck(); } })])); }
-  else if (k === 'subject') areaSubject(body, c, si); else if (k === 'activity') areaActivity(body, c, si); else areaBehavior(body, c, si);
+  else { if (k !== 'subject') { const pb = prevPeek(k, st.name, true); if (pb) body.append(pb); }
+    if (k === 'subject') areaSubject(body, c, si); else if (k === 'activity') areaActivity(body, c, si); else areaBehavior(body, c, si); }
 }
 // 고르기 칩 줄 — values 중 하나(또는 '' = 전체)를 Cur[field]에 넣고 다시 그림
 function chipBar(field, values, labelFn, withAll) {
@@ -4033,11 +4048,23 @@ function prevFor(kind, name, group, anyMode) {
   if (other) remain = Math.floor(remain * (key === '자율활동' ? 0.6 : 0.4));
   return { base: rec.base, remain, limit };
 }
-const prevJoin = (base, add) => { base = S(base).trim(); add = S(add).trim(); return add ? base + (/[.!?]$/.test(base) ? ' ' : '. ') + add : base; };
+// [1.8.4] 행동특성: 1학기 글이 "…성장을 이어 갈 것으로 기대됨" 같은 마무리로 끝나면, 그 마무리(끝의 한두 문장)는 글 맨 뒤로 보내고 2학기 글을 그 앞에 넣는다 — 글이 끝났다가 다시 시작하지 않도록. 문장 자체는 바꾸지 않음.
+const PREV_CLOSE = /(기대됨|기대함|기대가\s*됨|바람|것으로\s*(보임|생각됨|판단됨)|(성장|발전)할\s*것임)\.?$/;
+function prevTail(base) {
+  const ss = S(base).trim().split(/(?<=[.!?])\s+/).filter(Boolean); let i = -1;
+  for (let k = Math.max(1, ss.length - 2); k < ss.length; k++) if (PREV_CLOSE.test(ss[k])) { i = k; break; }
+  return i < 1 ? null : { head: ss.slice(0, i).join(' '), tail: ss.slice(i).join(' ') };
+}
+const dot = t => { t = S(t).trim(); return t && !/[.!?]$/.test(t) ? t + '.' : t; };
+const prevJoin = (base, add, kind) => { base = S(base).trim(); add = S(add).trim(); if (!add) return base;
+  const cut = kind === 'behavior' ? prevTail(base) : null;
+  return cut ? dot(cut.head) + ' ' + dot(add) + ' ' + cut.tail : dot(base) + ' ' + add; };
 // 저장된 결과에서 1학기 글 부분과 덧붙인 부분을 가름 (글 끝 마침표 설정과 무관하게)
 function prevSplitText(kind, name, group, text) {
   const pv = prevFor(kind, name, group, true); if (!pv) return null;
-  const t = S(text).trim(), b = pv.base.replace(/[.\s]+$/, '');
+  const strip = x => S(x).trim().replace(/[.\s]+$/, ''), t = strip(text), b = strip(pv.base), cut = kind === 'behavior' ? prevTail(pv.base) : null;
+  if (cut && t !== b) { const h = strip(cut.head), tl = strip(cut.tail);
+    if (t.indexOf(h) === 0 && t.length > h.length + tl.length && t.slice(-tl.length) === tl) { const mid = t.slice(h.length, t.length - tl.length).replace(/^[.\s]+/, '').trim(); if (mid) return { base: pv.base, added: mid, limit: pv.limit, moved: cut.tail }; } }
   if (t.indexOf(b) !== 0) return null;
   return { base: pv.base, added: t.slice(b.length).replace(/^[.\s]+/, ''), limit: pv.limit };
 }
@@ -4084,7 +4111,7 @@ async function generateWithLengthControl(prompt, minByte, maxByte, targetChars, 
     if (spec && spec.prev) {      // [1.8] 덧붙일 글: 한 문단으로, 남은 분량을 넘으면 뒤 문장부터 덜어 내고, 1학기 글 뒤에 붙임
       let parts = text.replace(/\s*\n+\s*/g, ' ').trim().split(/(?<=[.!?])\s+/).filter(Boolean);
       while (parts.length > 1 && _getByteSize(parts.join(' ')) > spec.prev.remain) parts.pop();
-      text = prevJoin(spec.prev.base, parts.join(' ')); }
+      text = prevJoin(spec.prev.base, parts.join(' '), spec.prev.kind); }
     text = endMark(text); return { success: true, text, adjusted, levelWords: findLevelWords(text, guard) }; };      // [1.6] 끊긴 문장 잇기 · 글 끝 마침표
   const size = _getByteSize(cleaned);
   // Short evidence must never trigger invented elaboration. Bytes are an upper bound only.
@@ -4353,9 +4380,9 @@ function buildPromptV9(job, basePrompt, settings = State.settings) {
   const traitBlock = trait ? `\n[이 학생의 개인 특성]\n${trait}\n→ 위 특성을 자연스럽게 반영하여 다른 학생과 차별화된 표현을 사용하세요.\n` : '';
   { const pv = prevFor(kind, job.name, job.group);      // [1.8] 1학기 글에 덧붙이기: 남은 분량 안에서 이어 붙일 문장만
     if (pv) { const maxC = Math.floor(pv.remain / 3);
-      if (maxC < 20) lenSpec.prev = { base: pv.base, full: true, remain: pv.remain };
+      if (maxC < 20) lenSpec.prev = { base: pv.base, full: true, remain: pv.remain, kind };
       else { const tgt = Math.max(30, Math.min(ref, maxC - 5, 200));
-        Object.assign(lenSpec, { minChars: Math.max(20, tgt - 40), maxChars: tgt, hardMax: maxC, minByte: 0, maxByte: pv.remain, targetChars: tgt, rangeText: `공백 포함 ${Math.max(20, tgt - 40)}~${tgt}자`, hardMaxText: `절대 ${maxC}자를 넘기지 마세요`, prev: { base: pv.base, remain: pv.remain } }); } } }
+        Object.assign(lenSpec, { minChars: Math.max(20, tgt - 40), maxChars: tgt, hardMax: maxC, minByte: 0, maxByte: pv.remain, targetChars: tgt, rangeText: `공백 포함 ${Math.max(20, tgt - 40)}~${tgt}자`, hardMaxText: `절대 ${maxC}자를 넘기지 마세요`, prev: { base: pv.base, remain: pv.remain, kind } }); } } }
   if (kind === 'activity') {
     const g = { area: job.group, acts: job.acts };
     const activityText = g.acts.map((a, i) => { const memoLine = a.memo ? `\n   · 이 학생의 개인 특이사항: ${a.memo}` : ''; return `${i + 1}. ${a.actName}\n   · 활동 내용: ${a.actContent}${memoLine}`; }).join('\n\n');
@@ -4990,7 +5017,7 @@ function resultCard(kind, r, job, notes) {
     if (dirty) RV.draft[key] = t; else delete RV.draft[key];
     ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px';
     evWrap.textContent = '';
-    if (sp1) evWrap.append(el('div', { class: 'msg info prevnote', style: 'margin-top:8px' }, [el('b', { text: `📎 앞부분 ${_getByteSize(sp1.base)} byte는 불러온 1학기 글 그대로입니다. ` }), sp1.added ? '새로 덧붙인 글: ' : `한도(${sp1.limit} byte)까지 남은 분량이 없어 덧붙이지 않았습니다.`, sp1.added ? el('span', { style: 'background:#fff3bf', text: sp1.added }) : null, ` (모두 ${byte} / ${sp1.limit} byte)`]));
+    if (sp1) evWrap.append(el('div', { class: 'msg info prevnote', style: 'margin-top:8px' }, [el('b', { text: sp1.moved ? `📎 불러온 1학기 글(${_getByteSize(sp1.base)} byte)의 문장은 그대로이고, 마무리 문장("${sp1.moved.length > 26 ? '…' + sp1.moved.slice(-24) : sp1.moved}")만 글 끝으로 옮겼습니다. ` : `📎 앞부분 ${_getByteSize(sp1.base)} byte는 불러온 1학기 글 그대로입니다. ` }), sp1.added ? '새로 덧붙인 글: ' : `한도(${sp1.limit} byte)까지 남은 분량이 없어 덧붙이지 않았습니다.`, sp1.added ? el('span', { style: 'background:#fff3bf', text: sp1.added }) : null, ` (모두 ${byte} / ${sp1.limit} byte)`]));
     const eb = evidenceBox(sp1 ? sp1.added : t, job); if (eb && (!sp1 || sp1.added)) evWrap.append(eb);
     paintSpell(dirty);
   };

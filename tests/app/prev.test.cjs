@@ -31,6 +31,8 @@ const texts = (f, title) => f.grid(title, 20, 8).slice(3).filter(r => r[0]);
     // [1.8.4] 체크하면서 1학기 글 보기 (학생별 보기 맨 위 / 항목별 보기의 체크 수 창)
     await t.go('check'); await p.click('#modeStudent'); await p.locator('#areaTabs button', { hasText: '행동특성' }).click(); await wait(200);
     ok(/1학기 글/.test(await p.locator('#checkBody .prevpeek summary').innerText()) && (await p.locator('#checkBody .prevpeek').innerText()).indexOf(S1) !== -1, '관찰 체크(학생별): 그 학생의 1학기 글이 체크 항목 위에 보임');
+    const like = await p.locator('#checkBody .item').evaluateAll(els => els.filter(e => e.querySelector('.prevlike')).map(e => e.innerText));
+    ok(like.length >= 1 && like.length <= 3 && like.every(x => /발표|경청/.test(x)) && like.some(x => /발표와 질문에 자신감 있게 참여하고/.test(x)) && await p.locator('#checkBody .item input:checked').count() === await p.evaluate(() => State.data.chk.behavior.items.filter(x => x.vals[Cur.stu]).length), '1학기 글과 비슷한 문구에만 "1학기에 비슷한 내용 있음" 표시 — 체크는 건드리지 않음', like);
     await p.click('#modeItem'); await wait(200); await p.locator('#tallyBody .tr').nth(2).click(); await wait(150);
     ok(await p.locator('#tally .prevpeek').count() === 1 && /박다온 학생의 1학기 글/.test(await p.locator('#tally .prevpeek summary').innerText()), '관찰 체크(항목별): 체크 수 창에서 이름을 누르면 그 학생의 1학기 글이 보임');
     await p.click('#modeStudent'); await wait(100);

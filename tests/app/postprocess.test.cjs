@@ -136,6 +136,14 @@ const { open, stop } = require('./harness.cjs');
       const t1 = prevTail(A + ' ' + C), t2 = prevTail(A + ' ' + C + ' ' + D), t3 = prevTail(A), t4 = prevTail(C), t5 = prevTail('발전이 기대됨. ' + A + ' 책을 즐겨 읽음.');
       if (!t1 || t1.head !== A || t1.tail !== C || !t2 || t2.tail !== C + ' ' + D || t3 || t4 || t5) { fail++; log.push('✗ 마무리 문장 찾기 ' + JSON.stringify([t1, t2, t3, t4, t5])); }
       if (prevJoin(A + ' ' + C, '맡은 일을 해냄', 'behavior') !== A + ' 맡은 일을 해냄. ' + C || prevJoin(A + ' ' + C, '맡은 일을 해냄.', 'activity') !== A + ' ' + C + ' 맡은 일을 해냄.' || prevJoin(A, '맡은 일을 해냄.', 'behavior') !== A + ' 맡은 일을 해냄.' || prevJoin(A + ' ' + C, '', 'behavior') !== A + ' ' + C) { fail++; log.push('✗ 마무리 문장 옮겨 붙이기 ' + prevJoin(A + ' ' + C, '맡은 일을 해냄', 'behavior')); } }
+    // ⑨-6 [1.8.5] 1학기 글과 비슷한 문구·활동 찾기 (표시용)
+    { State.sheet = State.sheet || { id: 'x' }; const keep = PREV._c, kid = PREV._id; PREV._id = State.sheet.id;
+      PREV._c = { mode: {}, limit: {}, data: { behavior: { '가': { base: '발표와 질문에 자신 있게 참여하며 친구들의 다양한 의견을 존중하고 진지하게 경청하는 태도가 돋보임. 자신의 물건을 스스로 정리하고 관리하는 습관을 꾸준히 기르면 발전할 것으로 기대됨.' } },
+        '자율활동': { '가': { base: '학급 규칙 정하기 활동에 적극 참여함. 학급 임원 선거에서는 후보자 공약을 꼼꼼히 살피고 신중하게 투표함. 성교육 활동을 통해 생명 존중의 마음을 다짐.' } } } };
+      const b1 = prevLike('behavior', '가', '발표와 질문에 자신감 있게 참여하고, 친구의 의견도 존중하며 경청하는 자세가 바름.'), b2 = prevLike('behavior', '가', '다양한 책을 즐겨 읽으며 책 속 정보를 비판적으로 검토함.'), b3 = prevLike('behavior', '나', '발표와 질문에 자신감 있게 참여하고, 친구의 의견도 존중하며 경청하는 자세가 바름.'), b4 = prevLike('behavior', '가', '배움의 중심이 자기 자신임을 잘 알고, 매 시간 바른 자세로 집중하며 적극적으로 참여함.');
+      const a1 = prevLike('activity', '가', '성교육 몸과 마음의 변화를 이해함', '성교육'), a2 = prevLike('activity', '가', '전교학생회 임원선거 전교학생회 임원선거에 참여함', '전교학생회 임원선거'), a3 = prevLike('activity', '가', '순천만 생태체험학습 갯벌과 갈대밭을 둘러봄', '순천만 생태체험학습'), a4 = prevLike('activity', '가', '학급자치활동 1인 1역을 정해 참여함', '학급자치활동');
+      if (!/^발표와 질문에/.test(b1) || b2 || b3 || b4 || !/^성교육 활동/.test(a1) || !/^학급 임원 선거/.test(a2) || a3 || a4) { fail++; log.push('✗ 1학기 글과 비슷한 내용 찾기 ' + JSON.stringify([b1, b2, b3, b4, a1, a2, a3, a4])); }
+      PREV._c = keep; PREV._id = kid; }
     { const ta = (inp, want) => { const got = trimAdverbs(inp); if (got !== want) { fail++; log.push(['✗ 꾸밈말 줄이기\n   입력:', inp, '\n   기대:', want, '\n   실제:', got].join(' ')); } };
       ta('꺾은선그래프로 정확하게 나타내고 여러 사실을 찾음. 마름모로 정확하게 구분하며 성질을 바르게 설명함. 문제를 능숙하게 풀며, 덧셈과 뺄셈을 능숙하게 하며 크기를 정확하게 비교함.', '꺾은선그래프로 정확하게 나타내고 여러 사실을 찾음. 마름모로 구분하며 성질을 바르게 설명함. 문제를 능숙하게 풀며, 덧셈과 뺄셈을 능숙하게 하며 크기를 비교함.');
       ta('원리를 정확히 이해함. 도형을 정확하게 구분함. 크기를 정확히 비교함.', '원리를 정확히 이해함. 도형을 구분함. 크기를 비교함.');

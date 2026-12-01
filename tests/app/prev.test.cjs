@@ -1,7 +1,7 @@
 // web 1.8 회귀 테스트 — 1학기 글에 이어 쓰기 (창체·행동특성): 나이스 엑셀 불러오기 → 1학기 글은 그대로 두고 남은 분량만큼 덧붙이기
 // 실행: node tests/app/prev.test.cjs
 const path = require('path');
-const { setup, stop, makeChecker } = require('./harness.cjs');
+const { open, setup, stop, makeChecker } = require('./harness.cjs');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const FX = n => path.join(__dirname, 'fixtures', n);
 const S1 = '발표와 질문에 자신 있게 참여하며 친구의 의견을 존중하고 경청하는 태도가 돋보임.';
@@ -24,9 +24,9 @@ const texts = (f, title) => f.grid(title, 20, 8).slice(3).filter(r => r[0]);
     await p.setInputFiles('#prevFile', FX('neis-autonomy.xlsx')); await p.waitForSelector('#prevMsg');
     ok(/자율활동 글입니다/.test(await p.locator('#prevMsg').innerText()) && !(await p.evaluate(() => Object.keys(PREV.load().data).length)), '행동특성 탭에 자율·자치 파일을 올리면 받지 않고 알려 줌', await p.locator('#prevMsg').innerText());
     await p.setInputFiles('#prevFile', FX('neis-behavior.xlsx')); await p.waitForFunction(() => /불러왔습니다/.test((document.getElementById('prevMsg') || {}).innerText || ''));
-    const msg = await p.locator('#prevMsg').innerText(), store = await p.evaluate(() => localStorage.getItem('sgb_prev_' + State.sheet.id));
+    await p.evaluate(() => PREV._w); const msg = await p.locator('#prevMsg').innerText(), tab = f.grid('1학기기록', 20, 3), store = JSON.stringify(tab), local = await p.evaluate(() => Object.keys(localStorage).filter(k => /prev/.test(k)));
     ok(/행동특성 6명/.test(msg) && /명단에 없는 이름 1명[^:]*: 전학생/.test(msg), '나이스 엑셀에서 성명·글 칸을 찾아 명단의 6명만 불러오고, 명단에 없는 이름은 알려 줌', msg);
-    ok(store && !/2023999/.test(store) && !/전학생/.test(store) && /김가람/.test(store), '브라우저에는 이름과 글만 저장 — 학생개인번호와 명단에 없는 학생은 저장하지 않음');
+    ok(tab[2].join('|') === '영역|이름|1학기 글' && tab.slice(3).filter(r => r[0] === '행동특성' && r[2]).length === 6 && tab[3][1] === '김가람' && !/2023999/.test(store) && !/전학생/.test(store) && !local.length, '시트의 "📎1학기기록" 탭에 영역·이름·글만 저장 — 학생개인번호와 명단에 없는 학생은 저장하지 않고, 브라우저에는 남기지 않음', [tab.slice(2, 5).map(r => r.slice(0, 2)), local]);
     ok(/1명은 남은 분량이 거의 없어/.test(await p.locator('#prevStat').innerText()), '남은 분량이 거의 없는 학생 수를 미리 알려 줌', await p.locator('#prevStat').innerText());
     const c0 = t.gem.calls.length; await run();
     const calls = t.gem.calls.slice(c0).filter(c => /행동특성 선택 항목/.test(c)), br = texts(f, '행동특성결과'), by = nm => (br.find(r => r[0] === nm) || [])[3] || '';
@@ -63,9 +63,17 @@ const texts = (f, title) => f.grid(title, 20, 8).slice(3).filter(r => r[0]);
     const ar = texts(f, '창체활동결과');
     ok(ar.length === 6 && ar.every(r => r[3] === '학급 규칙 정하기에서 자신의 생각을 말하고 친구 의견을 경청함. 학급 임원 선거에서 공약을 살피고 신중하게 투표함. 학급 회의에서 의견을 내고 맡은 역할을 실천함.'), '자율활동: 1학기 자율 글 뒤에 덧붙임 (동아리 글은 섞이지 않음)', ar[0] && ar[0][3]);
     // 로그아웃하면 불러온 글을 지움
-    ok(await p.evaluate(() => Object.keys(localStorage).some(k => k.indexOf('sgb_prev_') === 0)), '불러온 글은 이 브라우저에 남아 있음 (다시 열어도 이어서 작업)');
-    await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /로그아웃/.test(x.innerText)); if (b) b.click(); }); await wait(500);
-    ok(await p.evaluate(() => !Object.keys(localStorage).some(k => k.indexOf('sgb_prev_') === 0)), '로그아웃하면 불러온 1학기 글이 브라우저에서 지워짐');
+    // 다른 기기에서 열어도 그대로 — 설정(덧붙이기·한도)과 글, 결과 카드의 1학기/덧붙임 구분까지
+    await p.evaluate(() => PREV._w);
+    const t2 = await open({ fake: f, sheetId: t.id }); await t2.go('result'); await t2.p.evaluate(() => { RV.kind = 'behavior'; renderResults(); }); await wait(300);
+    const d2 = await t2.p.evaluate(() => { const o = PREV.load(); return { beh: Object.keys(o.data.behavior || {}).length, auto: Object.keys(o.data['자율활동'] || {}).length, club: Object.keys(o.data['동아리활동'] || {}).length, mode: o.mode.behavior, notes: document.querySelectorAll('#resBody .prevnote').length }; });
+    ok(d2.beh === 6 && d2.auto === 6 && d2.club === 6 && d2.mode === 'new' && d2.notes === 5,      /* 한 명은 위에서 불러온 글을 고쳤으므로 결과와 맞지 않아 표시가 없음 */ '다른 기기에서 열어도 불러온 글·설정이 그대로이고, 결과 카드에 1학기 글과 덧붙인 글이 구분되어 보임', d2);
+    await t2.close();
+    // 예전 판(1.8.0)이 브라우저에 남긴 글은 시트로 옮기고 브라우저에서 지움
+    const t3 = await setup({ check: false }); await t3.p.evaluate(() => { localStorage.setItem('sgb_prev_' + State.sheet.id, JSON.stringify({ mode: {}, limit: {}, data: { behavior: { '김가람': { base: '예전에 불러온 글.' } } } })); PREV._c = null; PREV._id = ''; });
+    await t3.p.evaluate(async () => { await loadData(); await PREV._w; });
+    ok(await t3.p.evaluate(() => !Object.keys(localStorage).some(k => /prev/.test(k)) && PREV.load().data.behavior['김가람'].base === '예전에 불러온 글.') && t3.f.grid('1학기기록', 6, 3)[3][2] === '예전에 불러온 글.', '예전 판이 브라우저에 두었던 글은 시트로 옮기고 브라우저에서는 지움');
+    ok(!t3.errs.length, '콘솔 오류 없음(옮기기)', t3.errs); await t3.close();
     ok(!t.errs.length, '콘솔 오류 없음', t.errs); await t.close(); total += fails();
   } catch (e) { total++; console.log('\n✗ 테스트 중단: ' + (e.stack || e.message)); }
   await stop();

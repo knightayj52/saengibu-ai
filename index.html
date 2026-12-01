@@ -718,7 +718,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 
 /* ───────── 1. 앱 설정 ───────── */
 const CONFIG = {
-  VERSION: 'web 1.8.0',
+  VERSION: 'web 1.8.1',
   CLIENT_ID: '522445423766-m3cop5vh489598e0hkefumd0r202tncp.apps.googleusercontent.com',
   PICKER_KEY: 'AIzaSyDuMaSWfi7yfybCUJnUvghOcirBA5JzXoE',
   APP_ID: '522445423766',                                   // Cloud 프로젝트 번호 (Picker가 고른 파일에 drive.file 권한을 붙이는 데 필요)
@@ -2682,6 +2682,7 @@ const qn = key => `'${State.sheet.map[key].title.replace(/'/g, "''")}'`;
 function cfgRangeOf(kind) { const c = CHK[kind], sh = State.sheet.map[c.config]; return kind === 'subject' && sh && sh.columnCount && sh.columnCount < 7 ? 'A4:F' : c.cfgRange; }
 let LOAD_SEQ = 0, LOAD_APPLIED = 0;                  // [1.1] 읽기가 겹칠 때, 먼저 보낸 요청이 늦게 도착해 최신 내용을 덮어쓰지 않도록
 async function loadData() {
+  if (PREV._id !== State.sheet.id || !PREV._c) { try { await PREV.sync(); } catch (e) { if (e.status === 401) throw e; } }      // [1.8.1] 불러온 1학기 글 (시트를 열 때 한 번)
   const m = State.sheet.map, p = new URLSearchParams(), at = {}, seq = ++LOAD_SEQ, sheetId = State.sheet.id;
   const add = (name, range) => { at[name] = p.getAll('ranges').length; p.append('ranges', range); };
   add('roster', a1('STUDENTS', 'A4:F53'));
@@ -3953,12 +3954,32 @@ function splitLong(text, max) {
 /* ── [1.8] 1학기 글에 이어 쓰기 (창체·행동특성) ──
    나이스에서 내려받은 1학기 글을 불러와 두고, 2학기 내용만 만들어 그 뒤에 덧붙인다. 1학기 글은 한 글자도 바꾸지 않는다.
    불러온 글은 이 브라우저에만 저장한다(시트에는 덧붙인 결과만 저장). 자율·자치 칸에 함께 들어 있는 "(○○부) …" 동아리 글은 떼어 동아리활동의 1학기 글로 둔다. */
+// [1.8.1] 불러온 글은 선생님 시트의 "📎1학기기록" 탭에 둔다 (브라우저에는 두지 않음) — 다른 기기에서도 그대로 보이고, 시트에서 직접 고칠 수도 있다.
+const PREV_TAB = '📎1학기기록', PREV_ROWS = 400;
 const PREV = {
-  _c: null, _id: '',
-  load() { const id = State.sheet && State.sheet.id || ''; if (this._c && this._id === id) return this._c;
-    let o = null; try { o = JSON.parse(LS.get('prev_' + id) || 'null'); } catch (e) {}
-    this._id = id; return (this._c = o && o.data ? o : { mode: {}, limit: {}, data: {} }); },
-  save(o) { this._c = o; this._id = State.sheet && State.sheet.id || ''; LS.set('prev_' + this._id, JSON.stringify(o)); }
+  _c: null, _id: '', _w: Promise.resolve(),
+  blank: () => ({ mode: {}, limit: {}, data: {} }),
+  load() { const id = State.sheet && State.sheet.id || ''; if (this._c && this._id === id) return this._c; this._id = id; return (this._c = this.blank()); },
+  range: r => encodeURIComponent(`'${PREV_TAB}'!${r}`),
+  // 시트에서 읽기 (시트를 열 때 한 번). 1.8.0에서 브라우저에 두었던 글이 있으면 시트로 옮기고 브라우저에서는 지움.
+  async sync() {
+    const id = State.sheet.id; let old = null; try { old = JSON.parse(LS.get('prev_' + id) || 'null'); } catch (e) {}
+    if ((State.sheet.titles || []).indexOf(PREV_TAB) === -1) { this._id = id; this._c = old && old.data ? old : this.blank(); if (old && old.data && Object.keys(old.data).length) await this.save(this._c); LS.del('prev_' + id); return; }
+    const got = await gfetch(`${SHEETS_API}/${encodeURIComponent(id)}/values/${this.range('A2:C' + PREV_ROWS)}?valueRenderOption=UNFORMATTED_VALUE`), v = got.values || [], o = this.blank();
+    try { const c = JSON.parse(S((v[0] || [])[1]) || '{}'); o.mode = c.mode || {}; o.limit = c.limit || {}; if (c.send === true) o.send = true; } catch (e) {}
+    v.slice(2).forEach(r => { const k = S(r[0]).trim(), nm = S(r[1]).trim(), t = S(r[2]).trim(), key = k === '행동특성' ? 'behavior' : k; if (PREV_LABEL[key] && nm && t) (o.data[key] = o.data[key] || {})[nm] = { base: t }; });
+    this._c = o; this._id = id; LS.del('prev_' + id);
+  },
+  save(o) { this._c = o; this._id = State.sheet && State.sheet.id || ''; const id = this._id;
+    return (this._w = this._w.then(() => this.write(id, o)).catch(e => { if (e.status !== 401) toast('1학기 글을 시트에 저장하지 못했습니다 — ' + e.message, 7000); })); },
+  async write(id, o) {
+    if (!State.sheet || State.sheet.id !== id) return;
+    if ((State.sheet.titles || []).indexOf(PREV_TAB) === -1) { await sendBatch([{ addSheet: { properties: { title: PREV_TAB, gridProperties: { rowCount: PREV_ROWS, columnCount: 3, frozenRowCount: 3 } } } }]); (State.sheet.titles = State.sheet.titles || []).push(PREV_TAB); }
+    const rows = [['나이스에서 불러온 1학기 글입니다. "1학기 글에 이어 쓰기"에서 이 글 뒤에 2학기 내용을 덧붙입니다. 글은 여기서 직접 고쳐도 됩니다(이름은 학생명단과 같아야 함).', '', ''], ['설정(고치지 마세요)', JSON.stringify({ mode: o.mode, limit: o.limit, send: o.send === true }), ''], ['영역', '이름', '1학기 글']];
+    Object.keys(PREV_LABEL).forEach(k => Object.keys(o.data[k] || {}).forEach(nm => rows.push([PREV_LABEL[k], nm, o.data[k][nm].base])));
+    await gfetch(`${SHEETS_API}/${encodeURIComponent(id)}/values/${this.range('A1:C' + PREV_ROWS)}:clear`, { method: 'POST', body: '{}' });
+    await gfetch(`${SHEETS_API}/${encodeURIComponent(id)}/values/${this.range('A1:C' + Math.min(PREV_ROWS, rows.length))}?valueInputOption=RAW`, { method: 'PUT', body: JSON.stringify({ values: rows.slice(0, PREV_ROWS) }) });
+  }
 };
 const PREV_LABEL = { behavior: '행동특성', '자율활동': '자율활동', '동아리활동': '동아리활동', '진로활동': '진로활동' };
 const prevKey = (kind, group) => kind === 'behavior' ? 'behavior' : S(group);
@@ -4496,7 +4517,7 @@ function prevPanel(kind) {
   if (PV.shown !== kind) { PV.shown = kind; PV.msg = ''; }      // 다른 영역에서 띄운 안내는 지움
   box.open = PV.open; box.addEventListener('toggle', () => { PV.open = box.open; });
   box.append(el('summary', { style: 'cursor:pointer;font-weight:800', text: '📥 1학기 글에 이어 쓰기 (선택)' + (any ? ' — ' + keys.filter(cnt).map(k => `${PREV_LABEL[k]} ${cnt(k)}명 · ${(o.mode[k] || 'append') === 'append' ? '덧붙이기' : '새로 쓰기'}`).join(' / ') : ' — 불러온 글 없음') }));
-  box.append(el('p', { class: 'muted', style: 'margin:10px 0', text: '나이스에 이미 써 둔 1학기 글을 불러오면, 그 글은 그대로 두고 남은 분량만큼 2학기 내용을 뒤에 덧붙입니다. 파일에서는 성명과 글만 읽고(학생개인번호 등은 읽지 않음), 불러온 글은 이 컴퓨터의 이 브라우저에만 저장되며 로그아웃하면 지워집니다. 공용 컴퓨터에서는 작업을 마친 뒤 아래 [지우기]를 눌러 주세요.' }));
+  box.append(el('p', { class: 'muted', style: 'margin:10px 0', text: '나이스에 이미 써 둔 1학기 글을 불러오면, 그 글은 그대로 두고 남은 분량만큼 2학기 내용을 뒤에 덧붙입니다. 파일에서는 성명과 글만 읽습니다(학생개인번호 등은 읽지 않음). 불러온 글은 선생님 구글 시트의 "📎1학기기록" 탭에 저장되고, 이 컴퓨터의 브라우저에는 남지 않습니다.' }));
   if (kind === 'activity') { const bar = el('div', { class: 'chipbar', style: 'margin-bottom:10px' }); keys.forEach(k => bar.append(el('button', { type: 'button', class: key === k ? 'on' : '', text: PREV_LABEL[k] + (k === '자율활동' ? ' (나이스 자율·자치 칸)' : ''), disabled: GEN.running, onclick: () => { PV.key.activity = k; PV.msg = ''; renderGen(); } }))); box.append(bar); }
   const done = res => { PV.msg = `${PREV_LABEL[key]} ${res.ok}명의 1학기 글을 불러왔습니다.` + (res.clubs ? ` "(○○부) …"로 시작하는 동아리 글 ${res.clubs}명분은 떼어 동아리활동의 1학기 글로 두었습니다.` : '') + (res.miss.length ? ` 학생명단에 없는 이름 ${res.miss.length}명은 뺐습니다: ${res.miss.slice(0, 6).join(', ')}${res.miss.length > 6 ? ' …' : ''}` : ''); PV.open = true; renderGen(); };
   const fail = m => { PV.msg = '⚠ ' + m; PV.open = true; renderGen(); };
@@ -4520,9 +4541,9 @@ function prevPanel(kind) {
       el('p', { class: 'row', style: 'margin:6px 0' }, [el('span', { text: key === 'behavior' ? '나이스 한도' : '나이스 한도 (자율·자치 + 동아리 한 칸)' }), el('input', { type: 'number', id: 'prevLimit', min: 300, max: 6000, step: 50, value: lim, style: 'width:100px;flex:0 0 100px', 'aria-label': '나이스 한도 byte', disabled: GEN.running, onchange: e => { const v = +e.target.value; if (v >= 300) { o.limit[key === '동아리활동' ? '자율활동' : key] = v; PREV.save(o); renderGen(); } } }), el('span', { class: 'muted', text: 'byte — 나이스 화면의 한도와 다르면 고쳐 주세요.' })]),
       el('p', { class: 'muted', id: 'prevStat', style: 'margin:6px 0', text: rows.length ? `남은 분량: 평균 ${Math.round(rows.reduce((a, p) => a + Math.max(0, p.remain), 0) / rows.length)} byte (약 ${Math.round(rows.reduce((a, p) => a + Math.max(0, p.remain), 0) / rows.length / 3)}자)` + (tight ? ` · ${tight}명은 남은 분량이 거의 없어 1학기 글을 그대로 둡니다.` : '') : '' }),
       mode === 'append' ? el('label', { style: 'display:flex;margin:8px 0;gap:8px;align-items:flex-start' }, [el('input', { type: 'checkbox', id: 'prevSend', style: 'width:auto;flex:none;margin-top:5px', checked: o.send === true, disabled: GEN.running, onchange: e => { o.send = e.target.checked; PREV.save(o); renderGen(); } }),
-        el('span', {}, [el('b', { text: '1학기 글을 AI에게 보여 주기 ' }), el('span', { class: 'muted', text: o.send === true ? '— 켜짐: 1학기 글이 학생 이름을 가린 채 AI로 전송됩니다. 겹치는 내용을 AI가 피해서 씁니다.' : '— 꺼짐(기본): 1학기 글은 이 브라우저 밖으로 나가지 않습니다. AI는 이번에 체크한 내용만 보고 쓰며, 1학기 글과 겹치는 문장은 결과 카드에 표시됩니다.' })])]) : null,
+        el('span', {}, [el('b', { text: '1학기 글을 AI에게 보여 주기 ' }), el('span', { class: 'muted', text: o.send === true ? '— 켜짐: 1학기 글이 학생 이름을 가린 채 AI로 전송됩니다. 겹치는 내용을 AI가 피해서 씁니다.' : '— 꺼짐(기본): 1학기 글은 AI로 보내지 않습니다(선생님 시트에만 있음). AI는 이번에 체크한 내용만 보고 쓰며, 1학기 글과 겹치는 문장은 결과 카드에 표시됩니다.' })])]) : null,
       mode === 'append' ? el('p', { class: 'muted', style: 'margin:6px 0', text: '이미 완료된 문장은 건너뜁니다. 예전에 만든 문장이 있는 학생은 결과 화면에서 재생성해야 덧붙인 글로 바뀝니다.' + (kind === 'activity' ? ' 나이스의 자율·자치 칸에는 동아리 글도 함께 들어가므로, 옮긴 뒤 두 글이 모두 들어갔는지 확인해 주세요.' : '') }) : null,
-      el('p', { style: 'margin:8px 0 0' }, [el('button', { type: 'button', class: 'btn danger sm', id: 'prevClear', text: `불러온 ${PREV_LABEL[key]} 글 지우기`, disabled: GEN.running, onclick: () => { if (!confirm(`불러온 ${PREV_LABEL[key]} 1학기 글 ${cnt(key)}명분을 이 브라우저에서 지울까요? (이미 만든 문장은 그대로 남습니다)`)) return; delete o.data[key]; PREV.save(o); PV.msg = ''; renderGen(); } })]));
+      el('p', { style: 'margin:8px 0 0' }, [el('button', { type: 'button', class: 'btn danger sm', id: 'prevClear', text: `불러온 ${PREV_LABEL[key]} 글 지우기`, disabled: GEN.running, onclick: () => { if (!confirm(`불러온 ${PREV_LABEL[key]} 1학기 글 ${cnt(key)}명분을 시트의 "${PREV_TAB}" 탭에서 지울까요? (이미 만든 문장은 그대로 남습니다)`)) return; delete o.data[key]; PREV.save(o); PV.msg = ''; renderGen(); } })]));
   }
   return box;
 }
@@ -5962,7 +5983,7 @@ function onLogout() {
   if (!confirm('로그아웃할까요?')) return;
   if ((LS.get('geminiKey') || LS.get('claudeKey')) && confirm(`이 브라우저에 저장된 ${LS.get('claudeKey') ? 'AI' : 'Gemini'} API 키도 지울까요?\n(여럿이 쓰는 컴퓨터라면 [확인]을 누르세요)`)) { LS.del('geminiKey'); LS.del('claudeKey'); }
   Auth.clear(); LS.del('wasIn'); LS.del('email'); LS.del('userName'); SS.del('genResume'); SS.del('resume');
-  try { Object.keys(localStorage).filter(k => k.indexOf('sgb_prev_') === 0).forEach(k => localStorage.removeItem(k)); PREV._c = null; } catch (e) {}      // [1.8] 불러온 1학기 글은 로그아웃하면 지움
+  try { Object.keys(localStorage).filter(k => k.indexOf('sgb_prev_') === 0).forEach(k => localStorage.removeItem(k)); PREV._c = null; PREV._id = ''; } catch (e) {}      // [1.8.1] 1학기 글은 시트에만 둠 — 예전 판이 브라우저에 남긴 것이 있으면 지움
   State.sheet = null; State.data = null; State.results = null; banner(''); show('login');
 }
 

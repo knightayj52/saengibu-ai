@@ -720,7 +720,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 
 /* ───────── 1. 앱 설정 ───────── */
 const CONFIG = {
-  VERSION: 'web 1.8.5',
+  VERSION: 'web 1.8.6',
   CLIENT_ID: '522445423766-m3cop5vh489598e0hkefumd0r202tncp.apps.googleusercontent.com',
   PICKER_KEY: 'AIzaSyDuMaSWfi7yfybCUJnUvghOcirBA5JzXoE',
   APP_ID: '522445423766',                                   // Cloud 프로젝트 번호 (Picker가 고른 파일에 drive.file 권한을 붙이는 데 필요)
@@ -3125,7 +3125,7 @@ function prevLike(kind, name, text, title) {
   const o = PREV.load(), keys = kind === 'behavior' ? ['behavior'] : ACTIVITY_AREAS, base = keys.map(k => S(((o.data[k] || {})[name] || {}).base)).filter(Boolean).join(' ');
   if (!base) return '';
   const sents = base.split(/(?<=[.!?])\s+/).filter(Boolean), stems = x => uniq(sceneStems(x).filter(w => PREV_COMMON.indexOf(w) === -1)), mine = stems(text);
-  if (mine.length >= 3) { let best = '', bn = 0; sents.forEach(y => { const sy = stems(y), n = mine.filter(w => sy.indexOf(w) !== -1).length; if (n > bn) { bn = n; best = y; } }); if (bn >= 3 && bn / mine.length >= 0.6) return best; }
+  if (mine.length >= 3) { let best = '', bn = 0; sents.forEach(y => { const sy = stems(y), n = mine.filter(w => sy.indexOf(w) !== -1).length; if (n > bn) { bn = n; best = y; } }); if (bn >= 3 && bn / mine.length >= 0.45) return best; }      // [1.8.6] 실제 1학기 글은 문구를 풀어 쓴 꼴이라 기준을 0.6 → 0.45로
   if (title) {      // 활동 이름의 낱말("성교육", "임원선거")이 1학기 글에 그대로 나오는지 — 띄어쓰기는 무시
     const keys = S(title).replace(/[^가-힣\s]/g, ' ').split(/\s+/).map(w => w.replace(/^(전교학생회|학급|학교)/, '').replace(/활동$/, '')).filter(w => w.length >= 3);
     for (const key of keys) { const y = sents.find(x => squash(x).indexOf(key) !== -1); if (y) return y; }
@@ -3323,7 +3323,12 @@ function areaBehavior(body, c, si) {
     el('input', { type: 'text', value: Cur.q, placeholder: '문구 검색 (예: 배려, 책임)', 'aria-label': '문구 검색', oninput: e => { Cur.q = e.target.value; draw(); } }),
     el('label', null, [el('input', { type: 'checkbox', checked: Cur.only, onchange: e => { Cur.only = e.target.checked; draw(); } }), '체크한 것만']), cnt]));
   if (areas.length) body.append(chipBar('barea', areas, a => [a, chips[a] = el('small')], true));
-  body.append(el('p', { class: 'muted', style: 'margin:0 0 6px', text: '연녹색은 긍정 문구, 연주황은 개선·성장 지원 문구입니다. 고른 문구는 모두 글에 반영되니, 꼭 해당하는 것만 고르세요.' }), list);
+  body.append(el('p', { class: 'muted', style: 'margin:0 0 6px', text: '연녹색은 긍정 문구, 연주황은 개선·성장 지원 문구입니다. 고른 문구는 모두 글에 반영되니, 꼭 해당하는 것만 고르세요.' }));
+  { const nm = State.data.list[si].name, hit = c.items.filter(it => prevLike('behavior', nm, it.phrase));      // [1.8.6] 1학기 글과 비슷한 문구가 어느 영역에 몇 개 있는지 — 목록이 길어 아래쪽 표시를 놓치지 않도록
+    if (PREV.load().data.behavior && PREV.load().data.behavior[nm]) body.append(el('p', { class: 'msg info', id: 'prevLikeSum', style: 'margin:0 0 8px' }, hit.length
+      ? [el('b', { text: `1학기 글과 비슷한 문구 ${hit.length}개` }), ' — 노란 표시가 붙어 있습니다: ' + uniq(hit.map(it => it.area)).map(a => `${a} ${hit.filter(it => it.area === a).length}`).join(' · ') + '. 낱말이 겹치는 것만 찾으므로, 위의 1학기 글도 함께 확인해 주세요.']
+      : '1학기 글과 낱말이 겹치는 문구는 찾지 못했습니다. 뜻이 같은데 말이 다른 문구는 찾지 못하니, 위의 1학기 글을 보며 골라 주세요.')); }
+  body.append(list);
   paintCnt(); draw();
 }
 

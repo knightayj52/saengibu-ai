@@ -60,6 +60,22 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const namesNow = await p.locator('#checkBody .acc .acct').allInnerTexts();
     ok(namesNow.length === 2 && /텃밭/.test(namesNow.join()) && /미디어/.test(namesNow.join()), '새 활동을 넣고 저장하면 관찰 체크 화면이 새 활동으로 바뀜', namesNow);
     ok(!t.errs.length, '콘솔 오류 없음', t.errs); await t.close(); total += fails();
+    { // [1.8.2] AI 생성 화면: 이미 만든 문장도 한꺼번에 다시 생성
+      const { ok, fails } = makeChecker('AI 생성 화면의 [이미 만든 n건 다시 생성]');
+      const { generate } = require('./harness.cjs');
+      let n = 0; const t = await setup({ reply: () => '글을 읽고 생각을 말함 ' + (++n) + '번.' }), { p, f } = t;
+      await generate(t);
+      const before = f.grid('교과평가결과', 20, 6).slice(3).filter(r => r[0]).map(r => r[1] + ':' + r[2]);
+      await t.go('gen');
+      ok(await p.locator('#btnGenRedo').innerText() === '이미 만든 12건 다시 생성' && await p.locator('#btnGenStart').isDisabled(), '모두 완료된 뒤: [생성 시작]은 꺼지고 [이미 만든 12건 다시 생성]이 보임', await p.locator('#btnGenRedo').innerText());
+      await p.locator('#genOpts .chipbar button', { hasText: '국어' }).click(); await wait(100);
+      ok(await p.locator('#btnGenRedo').innerText() === '이미 만든 6건 다시 생성', '과목을 고르면 그 과목 건수로 바뀜');
+      const c0 = t.gem.calls.length; await p.click('#btnGenRedo'); await p.waitForSelector('#v-result:not([hidden])'); await p.waitForFunction(() => RV.running, null, { timeout: 5000 }).catch(() => {}); await p.waitForFunction(() => !RV.running && !RV.busyKey, null, { timeout: 60000 }); await t.idle(); await wait(300);
+      const after = f.grid('교과평가결과', 20, 6).slice(3).filter(r => r[0]).map(r => r[1] + ':' + r[2]);
+      const kor = x => x.filter(v => /^국어:/.test(v)), mat = x => x.filter(v => /^수학:/.test(v));
+      ok(t.gem.calls.length - c0 === 6 && kor(after).every(v => kor(before).indexOf(v) === -1) && JSON.stringify(mat(after)) === JSON.stringify(mat(before)) && after.length === 12, '확인을 한 번 받고 국어 6건만 새 문장으로 바뀜 (수학은 그대로, 행 수도 그대로)', [t.gem.calls.length - c0, after.length]);
+      ok(t.dialogs.filter(x => /완료된 문장 6건을 지금의 체크로 새로 만들어/.test(x)).length === 1 && !t.dialogs.some(x => /선택한 6건의 문장을 새로/.test(x)) && await t.view() === 'result', '확인 창은 한 번만 뜨고, 결과 화면에서 진행됨', t.dialogs.slice(-2));
+      ok(!t.errs.length, '콘솔 오류 없음', t.errs); await t.close(); total += fails(); }
   } catch (e) { total++; console.log('\n✗ 테스트 중단: ' + (e.stack || e.message)); }
   await stop();
   console.log(total ? `\n실패 ${total}건` : '\n학생별 체크 수 테스트 모두 통과'); process.exit(total ? 1 : 0);

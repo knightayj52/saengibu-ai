@@ -720,7 +720,7 @@ textarea:focus{outline:3px solid #c9d2ff;border-color:var(--navy2)}
 
 /* ───────── 1. 앱 설정 ───────── */
 const CONFIG = {
-  VERSION: 'web 1.8.6',
+  VERSION: 'web 1.9.0',
   CLIENT_ID: '522445423766-m3cop5vh489598e0hkefumd0r202tncp.apps.googleusercontent.com',
   PICKER_KEY: 'AIzaSyDuMaSWfi7yfybCUJnUvghOcirBA5JzXoE',
   APP_ID: '522445423766',                                   // Cloud 프로젝트 번호 (Picker가 고른 파일에 drive.file 권한을 붙이는 데 필요)
@@ -3597,6 +3597,21 @@ function badAnswer(text) {
   if (/\[(성취기준|작성|서술|선택|원문|참고|문체|분량|최우선|도달|교정|학생|개인)[^\]]{0,30}\]/.test(t) || /(^|\s)1[.)]\s+\[/.test(t)) return '지시문·머리말이 섞인 답';
   return '';
 }
+/* ── [1.9] 특수기호 ── 나이스에 옮길 글에는 괄호·수식 기호를 쓰지 않는다.
+   뜻이 분명한 수식 기호는 말로 바꾸고(+ 더하기, × * 곱하기, ÷ 나누기, − 빼기, = 은/는, % 퍼센트), 나머지(괄호, 붙임표, 빗금, 물결 등)는 찾아서 알려만 준다. */
+const SYM_RE = /[()\[\]{}<>〈〉《》「」『』（）［］｛｝＜＞＋+\-−–—*＊×✕÷\/=＝~∼～^%％&＆#＃@_|\\]/g;
+function plainSymbols(text) {
+  let t = S(text);
+  const eun = n => /[013678]$/.test(n) ? '은' : '는';      // 숫자를 읽었을 때 받침이 있으면 "은"
+  t = t.replace(/\s*[(（]\s*[+＋\-−×✕÷*＊]\s*[)）]/g, '');      // "덧셈(+)"처럼 앞말을 되풀이한 기호 풀이는 지움
+  t = t.replace(/\s*[+＋]\s*/g, ' 더하기 ').replace(/\s*[×✕]\s*/g, ' 곱하기 ').replace(/\s*÷\s*/g, ' 나누기 ').replace(/\s*−\s*/g, ' 빼기 ');
+  t = t.replace(/(\d)\s*[*＊]\s*(?=\d)/g, '$1 곱하기 ');
+  // 붙임표(-)는 "3-4학년", "4-2"처럼 뺄셈이 아닌 경우가 많아, 식이 분명할 때만 빼기로 바꿈 (등호나 다른 연산이 이어질 때, 양쪽을 띄어 썼을 때)
+  t = t.replace(/(\d)\s*-\s*(\d+)(?=\s*(?:[=＝]|더하기|빼기|곱하기|나누기))/g, '$1 빼기 $2').replace(/((?:더하기|빼기|곱하기|나누기)\s*\d+)\s*-\s*(?=\d)/g, '$1 빼기 ').replace(/(\d)\s+-\s+(?=\d)/g, '$1 빼기 ');
+  t = t.replace(/(\d+)\s*[=＝]\s*(?=\d)/g, (m, a) => a + eun(a) + ' ').replace(/(\d)\s*[%％]/g, '$1퍼센트');
+  return t.replace(/[ \t]{2,}/g, ' ').replace(/ ([.,])/g, '$1').trim();
+}
+const findSymbols = text => S(text).match(SYM_RE) || [];
 function _cleanOutput(text) {
   if (!text) return '';
   let t = text.trim();
@@ -4126,7 +4141,7 @@ async function generateWithLengthControl(prompt, minByte, maxByte, targetChars, 
     levelWords = findLevelWords(cleaned, guard);
   }
   const spec = runtime.spec;
-  const done = (text, adjusted) => { text = joinSentences(trimAdverbs(text), spec && spec.rhythm); if (spec && spec.rhythm) text = splitLong(text);
+  const done = (text, adjusted) => { text = joinSentences(trimAdverbs(plainSymbols(text)), spec && spec.rhythm); if (spec && spec.rhythm) text = splitLong(text);      // [1.9] 수식 기호는 말로
     if (spec && spec.prev) {      // [1.8] 덧붙일 글: 한 문단으로, 남은 분량을 넘으면 뒤 문장부터 덜어 내고, 1학기 글 뒤에 붙임
       let parts = text.replace(/\s*\n+\s*/g, ' ').trim().split(/(?<=[.!?])\s+/).filter(Boolean);
       while (parts.length > 1 && _getByteSize(parts.join(' ')) > spec.prev.remain) parts.pop();
@@ -4365,7 +4380,8 @@ ${sendPrev ? '- 1학기 글에 이미 나온 활동·내용·표현은 되풀이
 - ${b.lenSpec.rangeText}, ${b.lenSpec.hardMaxText}. 빈 줄 없이 한 문단으로 쓸 것.
 - "앞으로 ~할 것으로 기대됨" 같은 마무리·종합 평가 문장은 1학기 글에 이미 있으면 다시 쓰지 말 것. "2학기에는" 같은 학기 표현은 쓰지 말 것.
 - 앞 글과 같은 문체(명사형 종결)로 자연스럽게 이어지게 쓸 것.` : '';
-  b.prompt = applyClosing(applyLevelGuard(b.prompt, job), job.kind, settings.closing) + prevBlock + '\n\n' + b.evidence;
+  const symRule = `\n\n[특수기호 금지 — 나이스에 입력할 글임]\n- 괄호 ( ) [ ] < >, 수식 기호 + - × ÷ * / =, 물결표 ~, 퍼센트 % 등 특수기호를 쓰지 말 것. 문장부호는 마침표와 쉼표만 쓸 것.\n- 계산이나 식은 말로 풀어 쓸 것: "더하기, 빼기, 곱하기, 나누기", "2분의 1", "3과 4의 합". 괄호 속 보충 설명은 문장 안에 풀어 쓰거나 뺄 것.`;
+  b.prompt = applyClosing(applyLevelGuard(b.prompt, job), job.kind, settings.closing) + prevBlock + symRule + '\n\n' + b.evidence;
   b.guard = levelGuardOf(job);
   return b;
 }
@@ -4746,6 +4762,7 @@ function finalCheck(text, names) {
     if (lim) out.push(`같은 한정 표현 ${lim[1].length}번: ${lim[1][0]}`); }
   { const long = sents.map(x => x.length).filter(x => x > 130); if (long.length) out.push(`긴 문장 (${Math.max.apply(null, long)}자)`); }      // [1.7.1]
   if (/[(\[（]\s*(?:공백\s*포함\s*)?(?:약\s*|총\s*)?\d{2,4}\s*(?:자|글자|byte|바이트)\s*[)\]）]/i.test(t)) out.push('글자 수 표시가 섞여 있음');      // [1.6.1]
+  { const sy = uniq(findSymbols(t)); if (sy.length) out.push('특수기호: ' + sy.join(' ')); }      // [1.9] 나이스에 넣으면 안 되는 괄호·수식 기호
   { const ends = {}; sents.forEach(s => { const w = s.replace(/[.!?"'”’)\]]+$/, '').trim().split(/\s+/).pop(); if (w) ends[w] = (ends[w] || 0) + 1; });      // [1.3] 실제 생성 글 78개에서는 한 글에 같은 끝맺음이 2번까지만 나옴
     const w = Object.keys(ends).find(k => ends[k] >= 3); if (w) out.push(`같은 끝맺음 ${ends[w]}번: ~${w}`); }
   { const adv = {}, shown = {}; (t.match(/[가-힣]{1,}(?:하게|르게|히|적으로)(?=[\s,.])/g) || []).forEach(w => { const stem = w.replace(/(?:하게|히|적으로)$/, ''); adv[stem] = (adv[stem] || 0) + 1; shown[stem] = shown[stem] || w; });      // [1.4] 같은 꾸밈말 되풀이 · [1.6] "정확히"와 "정확하게"는 같은 말로 셈
@@ -5036,6 +5053,14 @@ function resultCard(kind, r, job, notes) {
     if (dirty) RV.draft[key] = t; else delete RV.draft[key];
     ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px';
     evWrap.textContent = '';
+    { const part = sp1 ? sp1.added : t, found = []; let m; SYM_RE.lastIndex = 0;
+      while ((m = SYM_RE.exec(part)) && found.length < 8) found.push(m.index);
+      if (found.length) { const fixed = plainSymbols(part), can = fixed !== part.trim();
+        const box = el('div', { class: 'msg err symnote', style: 'margin-top:8px' }, [el('b', { text: `특수기호 ${findSymbols(part).length}개 — 나이스에는 괄호·수식 기호를 넣지 않습니다. ` })]);
+        found.forEach(i => box.append(el('span', { style: 'display:inline-block;margin:2px 8px 2px 0;white-space:nowrap' }, ['…' + part.slice(Math.max(0, i - 7), i), el('b', { style: 'background:#ffd6d6;padding:0 4px;border-radius:4px', text: part[i] }), part.slice(i + 1, i + 8) + '…'])));
+        if (can) box.append(el('button', { type: 'button', class: 'btn line sm symfix', style: 'margin-left:6px', text: '수식 기호를 말로 바꾸기', title: '+ 더하기, × 곱하기, ÷ 나누기, = 은/는, % 퍼센트 — 바꾼 뒤 [저장]을 눌러야 반영됩니다', onclick: () => { ta.value = sp1 ? ta.value.replace(part, fixed) : fixed; paint(); } }));
+        if (findSymbols(fixed).length) box.append(el('div', { class: 'muted', style: 'margin-top:4px', text: '괄호·붙임표(-)·빗금(/)·물결표(~)는 뜻이 여러 가지라 자동으로 바꾸지 않습니다. 직접 고치거나 재생성해 주세요.' }));
+        evWrap.append(box); } }
     if (sp1) evWrap.append(el('div', { class: 'msg info prevnote', style: 'margin-top:8px' }, [el('b', { text: sp1.moved ? `📎 불러온 1학기 글(${_getByteSize(sp1.base)} byte)의 문장은 그대로이고, 마무리 문장("${sp1.moved.length > 26 ? '…' + sp1.moved.slice(-24) : sp1.moved}")만 글 끝으로 옮겼습니다. ` : `📎 앞부분 ${_getByteSize(sp1.base)} byte는 불러온 1학기 글 그대로입니다. ` }), sp1.added ? '새로 덧붙인 글: ' : `한도(${sp1.limit} byte)까지 남은 분량이 없어 덧붙이지 않았습니다.`, sp1.added ? el('span', { style: 'background:#fff3bf', text: sp1.added }) : null, ` (모두 ${byte} / ${sp1.limit} byte)`]));
     const eb = evidenceBox(sp1 ? sp1.added : t, job); if (eb && (!sp1 || sp1.added)) evWrap.append(eb);
     paintSpell(dirty);

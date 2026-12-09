@@ -76,6 +76,22 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       ok(t.gem.calls.length - c0 === 6 && kor(after).every(v => kor(before).indexOf(v) === -1) && JSON.stringify(mat(after)) === JSON.stringify(mat(before)) && after.length === 12, '확인을 한 번 받고 국어 6건만 새 문장으로 바뀜 (수학은 그대로, 행 수도 그대로)', [t.gem.calls.length - c0, after.length]);
       ok(t.dialogs.filter(x => /완료된 문장 6건을 지금의 체크로 새로 만들어/.test(x)).length === 1 && !t.dialogs.some(x => /선택한 6건의 문장을 새로/.test(x)) && await t.view() === 'result', '확인 창은 한 번만 뜨고, 결과 화면에서 진행됨', t.dialogs.slice(-2));
       ok(!t.errs.length, '콘솔 오류 없음', t.errs); await t.close(); total += fails(); }
+    { // [1.9] 특수기호: 수식 기호는 말로 바꿔 저장하고, 남은 괄호 등은 카드에 표시
+      const { ok, fails } = makeChecker('특수기호: 말로 바꾸기와 표시');
+      const { generate } = require('./harness.cjs');
+      const t = await setup({ reply: () => '3+4=7을 계산하고 모둠 활동(토의)에서 생각을 말함. 맡은 역할을 끝까지 해냄.' }), { p, f } = t;
+      await generate(t);
+      const saved = f.grid('교과평가결과', 20, 6).slice(3).filter(r => r[0]).map(r => r[2]);
+      ok(saved.length === 12 && saved.every(x => x === '3 더하기 4는 7을 계산하고 모둠 활동(토의)에서 생각을 말함. 맡은 역할을 끝까지 해냄.'), '만들 때: + 와 = 는 말로 바뀌어 저장되고, 괄호는 그대로 둠(뜻이 여러 가지라 자동으로 바꾸지 않음)', saved[0]);
+      ok(t.gem.calls.filter(c => /\[성취기준 목록\]/.test(c)).every(c => /\[특수기호 금지 — 나이스에 입력할 글임\]/.test(c) && /더하기, 빼기, 곱하기, 나누기/.test(c)), 'AI에게 특수기호를 쓰지 말고 말로 풀어 쓰라고 지시');
+      await t.go('result'); await wait(300);
+      const card = p.locator('#resBody .rcard').first();
+      ok(await card.locator('.tag', { hasText: '특수기호: ( )' }).count() === 1 && /특수기호 2개/.test(await card.locator('.symnote').innerText()) && /활동\(토의\)에서/.test((await card.locator('.symnote').innerText()).replace(/\s+/g, '')) && await card.locator('.symfix').count() === 0, '결과 카드: 어떤 기호가 어디에 있는지 보여 줌 (자동으로 바꿀 것이 없으면 버튼은 없음)', await card.locator('.symnote').innerText());
+      await card.locator('textarea').fill('5×2=10을 설명하고 생각을 말함.'); await wait(150);
+      ok(await card.locator('.symfix').count() === 1, '수식 기호가 있으면 [수식 기호를 말로 바꾸기] 버튼이 보임');
+      await card.locator('.symfix').click(); await wait(150);
+      ok(await card.locator('textarea').inputValue() === '5 곱하기 2는 10을 설명하고 생각을 말함.' && await card.locator('.symnote').count() === 0 && card.locator('.tag', { hasText: '특수기호' }) && await card.locator('.tag', { hasText: '특수기호' }).count() === 0, '버튼을 누르면 말로 바뀌고 표시가 사라짐 (저장은 선생님이 누름)', await card.locator('textarea').inputValue());
+      ok(!t.errs.length, '콘솔 오류 없음', t.errs); await t.close(); total += fails(); }
   } catch (e) { total++; console.log('\n✗ 테스트 중단: ' + (e.stack || e.message)); }
   await stop();
   console.log(total ? `\n실패 ${total}건` : '\n학생별 체크 수 테스트 모두 통과'); process.exit(total ? 1 : 0);
